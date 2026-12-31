@@ -114,6 +114,8 @@ python -m http.server 8000 --directory simulator
 ## 相關文件與授權
 
 - 安裝說明：[INSTALL.md](INSTALL.md)
+- 上架商店指南（Edge 免費／Chrome）：[docs/STORE-SUBMISSION-GUIDE.md](docs/STORE-SUBMISSION-GUIDE.md)
+- 隱私權政策：[PRIVACY.md](PRIVACY.md)
 - 操作手冊：[USER-GUIDE.md](USER-GUIDE.md)
 - 版本紀錄：[CHANGELOG.md](CHANGELOG.md)
 - 測試報告：[docs/TEST-REPORT.md](docs/TEST-REPORT.md)
