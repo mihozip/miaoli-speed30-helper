@@ -26,8 +26,32 @@ $AllowedPrefix = "https://github.com/$Repo/"
 $InstallRoot = if ($env:UPDATER_INSTALL_ROOT) { $env:UPDATER_INSTALL_ROOT } else { Join-Path $env:LOCALAPPDATA 'SPEED30-Helper' }
 $TargetDir = Join-Path $InstallRoot 'speed30-helper'
 $SavedUpdater = Join-Path $InstallRoot 'Miaoli-SPEED30-Updater.cmd'
+$SavedIcon = Join-Path $InstallRoot 'miaoli-helper.ico'
+$IconDownloadUrl = "https://github.com/$Repo/releases/latest/download/miaoli-helper.ico"
 $DesktopDir = if ($env:UPDATER_DESKTOP_DIR) { $env:UPDATER_DESKTOP_DIR } else { [Environment]::GetFolderPath('Desktop') }
 $ShortcutPath = Join-Path $DesktopDir '更新苗栗公文小助手.lnk'
+
+function Ensure-ShortcutIcon {
+    $ExtIcon = Join-Path $TargetDir 'assets\icon.ico'
+    if (Test-Path $ExtIcon) {
+        Copy-Item -Path $ExtIcon -Destination $SavedIcon -Force
+    } elseif (-not (Test-Path $SavedIcon)) {
+        try {
+            $Headers = @{ 'User-Agent' = 'Miaoli-SPEED30-Helper-Updater' }
+            Invoke-WebRequest -Uri $IconDownloadUrl -OutFile $SavedIcon -Headers $Headers -TimeoutSec 15
+        } catch {}
+    }
+    if (Test-Path $SavedIcon) { return $SavedIcon }
+    return $null
+}
+
+function Refresh-DesktopIcons {
+    try {
+        $sig = '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);'
+        $t = Add-Type -MemberDefinition $sig -Name 'ShellNotifyHelper' -Namespace 'Win32' -PassThru -ErrorAction SilentlyContinue
+        if ($t) { $t::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero) }
+    } catch {}
+}
 
 function Create-DesktopShortcut {
     param([string]$IconFile)
@@ -41,6 +65,7 @@ function Create-DesktopShortcut {
             $Shortcut.IconLocation = "$IconFile,0"
         }
         $Shortcut.Save()
+        Refresh-DesktopIcons
         return $true
     } catch {
         return $false
@@ -85,10 +110,10 @@ try {
     if ($WasInstalled -and $CurrentVersion -and ($CurrentVersion -eq $LatestVer)) {
         Write-Host ''
         Write-Host "目前已是最新版本：v$CurrentVersion，無需重複下載！" -ForegroundColor Green
-        $IconPath = Join-Path $TargetDir 'assets\icon.ico'
+        $IconPath = Ensure-ShortcutIcon
         if (Test-Path $SavedUpdater) {
             if (Create-DesktopShortcut -IconFile $IconPath) {
-                Write-Host "已確認桌面更新捷徑存在：$ShortcutPath" -ForegroundColor Gray
+                Write-Host "已確認桌面石虎圖示更新捷徑：$ShortcutPath" -ForegroundColor Gray
             }
         }
         if (-not $env:UPDATER_SKIP_EXPLORER) {
@@ -135,7 +160,7 @@ try {
     Remove-Item -Path $TempRoot -Recurse -Force -ErrorAction SilentlyContinue
 
     Write-Host '[4/4] 正在建立桌面一鍵更新捷徑...' -ForegroundColor Yellow
-    $IconPath = Join-Path $TargetDir 'assets\icon.ico'
+    $IconPath = Ensure-ShortcutIcon
     $ShortcutOk = $false
     if (Test-Path $SavedUpdater) {
         $ShortcutOk = Create-DesktopShortcut -IconFile $IconPath
