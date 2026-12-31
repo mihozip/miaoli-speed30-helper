@@ -6,3 +6,9 @@ test-results/
 *.log
 參考圖片/
 *.pdf
+# 本機保留舊版備份與 v1.0.10（含）以下安裝包，不上傳至 GitHub
+backups/
+speed30-helper-v0.4/
+speed30-helper-v0.4.zip
+speed30-helper-miaoli-v1.0.[0-9].zip
+speed30-helper-miaoli-v1.0.10.zip
