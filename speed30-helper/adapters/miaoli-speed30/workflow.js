@@ -1,0 +1,2 @@
+export function classifyStatus(s){const value=String(s||'');if(/會辦/.test(value))return 'countersign';if(/決行/.test(value))return 'approval';if(/歸檔|存查/.test(value))return 'archive';if(/待辦|未處理/.test(value))return 'todo';return null;}
+export function openDocument(row){const link=row?.querySelector('a[data-speed-id="docNumber"]')||[...(row?.querySelectorAll('a[href],button')||[])].find(x=>/^(開啟|檢視)$/.test(x.textContent.trim()));if(!link)return false;link.click();return true;}

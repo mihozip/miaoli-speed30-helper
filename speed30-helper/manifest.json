@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "SPEED30 公文小助手｜苗栗學校版",
+  "version": "1.0.0",
+  "description": "苗栗縣學校公文檢查、工作面板與人工確認輔助工具。",
+  "permissions": ["storage", "alarms", "notifications"],
+  "host_permissions": ["https://od30.miaoli.gov.tw/SPEED30/*"],
+  "background": {"service_worker": "background/service-worker.js", "type": "module"},
+  "content_scripts": [{"matches": ["https://od30.miaoli.gov.tw/SPEED30/*"], "js": ["content/bootstrap.js"], "run_at": "document_idle"}],
+  "web_accessible_resources": [{"resources": ["content/*.js", "adapters/miaoli-speed30/*.js", "modules/*/*.js", "shared/*.js"], "matches": ["https://od30.miaoli.gov.tw/*"]}],
+  "action": {"default_title": "SPEED30 公文小助手", "default_popup": "popup/index.html"},
+  "options_page": "options/index.html",
+  "icons": {"128": "assets/icon128.png"}
+}

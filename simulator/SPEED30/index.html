@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SPEED30 公文待辦｜離線模擬站</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">文</span><div><strong>SPEED30 公文待辦</strong><small>苗栗版介面測試環境</small></div></div>
+    <div class="top-actions"><span class="offline-pill">● 離線模擬</span><button id="expireSession" type="button" class="quiet">切換 Session 過期</button></div>
+  </header>
+  <div class="notice" role="note">本頁全部為虛構資料及模擬操作；欄位與流程尚未經苗栗正式環境驗證。任何操作都不會送出正式公文。</div>
+  <main id="app" data-speed-funcid="ToDoCaseHandling">
+    <nav class="tabs" aria-label="公文工作區"><button type="button" class="active" data-view="inbox" aria-current="page">待辦清單</button><button type="button" data-view="archive">待歸檔</button></nav>
+    <section id="inboxView" class="view" aria-labelledby="inboxTitle">
+      <div class="section-head"><div><p class="eyebrow">公文處理</p><h1 id="inboxTitle">待辦公文</h1><p class="muted">選取一筆公文以檢視詳細資料及編輯便簽。</p></div><div id="counts" class="counts" aria-live="polite"></div></div>
+      <div class="panel filters" aria-label="清單篩選">
+        <label>搜尋主旨或文號<input id="search" type="search" placeholder="輸入關鍵字"></label>
+        <label>辦理狀態<select id="statusFilter"><option value="">全部狀態</option><option>待辦</option><option>待會辦</option><option>待決行</option><option>待歸檔</option></select></label>
+        <label>公文類別<select id="categoryFilter"><option value="">全部類別</option></select></label>
+        <label>排序<select id="sortBy"><option value="deadline-asc">期限：近到遠</option><option value="deadline-desc">期限：遠到近</option><option value="received-desc">收文日期：新到舊</option></select></label>
+        <button id="resetFilters" type="button" class="secondary">清除篩選</button>
+      </div>
+      <div class="panel grid-panel"><div class="grid-toolbar"><strong id="gridTitle">公文清單</strong><span id="resultCount" aria-live="polite"></span></div><div class="table-scroll"><table id="ToDoGrid" class="k-grid" aria-describedby="gridHelp"><thead><tr><th scope="col">公文文號</th><th scope="col">來文機關</th><th scope="col">主旨</th><th scope="col">公文類別</th><th scope="col">辦理期限</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead><tbody id="gridBody"></tbody></table></div><p id="gridHelp" class="sr-only">使用各列的「開啟」按鈕查看公文。</p><div class="pager"><button id="prevPage" type="button" class="secondary">上一頁</button><span id="pageInfo" aria-live="polite"></span><button id="nextPage" type="button" class="secondary">下一頁</button></div></div>
+    </section>
+    <section id="detailView" class="view" hidden aria-labelledby="detailTitle">
+      <button id="backToList" type="button" class="back">← 返回清單</button>
+      <div class="section-head"><div><p class="eyebrow">公文詳細資料</p><h1 id="detailTitle"></h1><p id="detailSubtitle" class="muted"></p></div><span id="detailStatus" class="tag"></span></div>
+      <div class="detail-layout"><div class="detail-main"><section class="panel"><h2>來文資訊</h2><dl id="detailFields" class="details"></dl><div class="document-body"><h3>內容摘要</h3><p id="detailSummary"></p></div></section>
+      <section class="panel"><h2>便簽編輯</h2><p class="muted">輸入內容僅留在目前頁面記憶體，重新整理後還原。</p><label for="noteEditor">擬辦意見</label><textarea id="noteEditor" rows="7" placeholder="請輸入模擬擬辦意見"></textarea><div class="form-actions"><button id="saveNote" type="button">儲存模擬便簽</button><span id="noteStatus" role="status"></span></div></section>
+      <section class="panel"><h2>分類、案次及決行層級</h2><div class="form-grid"><label>分類<select id="categoryEditor"></select></label><label>案次<select id="caseEditor"></select></label><label>決行層級<select id="levelEditor"></select></label></div><div class="form-actions"><button id="saveClassification" type="button">儲存模擬設定</button><span id="classificationStatus" role="status"></span></div></section>
+      <section class="panel"><h2>會辦</h2><p class="muted">僅供測試處室選擇，無傳送動作。</p><div id="consultationChoices" class="choices" role="group" aria-label="會辦處室"></div><div class="form-actions"><button id="saveConsultation" type="button">儲存模擬會辦</button><span id="consultationStatus" role="status"></span></div></section></div>
+      <aside class="detail-side"><section class="panel"><h2>附件清單</h2><ul id="attachmentList" class="attachments"></ul><p class="muted small">下載項目為即時產生的虛構文字檔。</p></section><section id="archiveChecklist" class="panel"><h2>待歸檔核對</h2><p class="muted">僅提供人工核對演練，不執行最終歸檔。</p><label class="check"><input id="checkedNumber" type="checkbox">已核對公文文號</label><label class="check"><input id="checkedAttachment" type="checkbox">已核對附件清單</label><label class="check"><input id="checkedClassification" type="checkbox">已核對分類及案次</label><p id="archiveFeedback" role="status"></p><button id="checkArchive" type="button" class="secondary">檢查核對狀態</button></section></aside></div>
+    </section>
+  </main>
+  <div id="sessionScreen" class="session-screen" hidden role="alertdialog" aria-modal="true" aria-labelledby="sessionTitle" aria-describedby="sessionText"><div class="session-card"><div class="session-icon" aria-hidden="true">⌛</div><h1 id="sessionTitle">Session 已過期（模擬）</h1><p id="sessionText">此狀態供測試登入失效畫面。模擬站不連接正式登入服務，也不要求帳號或密碼。</p><button id="restoreSession" type="button">恢復模擬 Session</button></div></div>
+</body>
+</html>

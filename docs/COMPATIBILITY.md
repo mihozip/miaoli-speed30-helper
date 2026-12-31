@@ -1,0 +1,7 @@
+# 瀏覽器與系統相容性
+
+- Chrome／Edge Manifest V3，原生 JavaScript，無外部 CDN 或後端。
+- 僅宣告 `https://od30.miaoli.gov.tw/SPEED30/*`。瀏覽器擴充功能可載入；正式站 DOM、權限角色與實際行政流程皆待實機驗證。
+- 離線模擬站提供 24 筆虛構案件；測試通過代表共用邏輯及模擬介面運作，**不代表**苗栗正式系統相容。
+- Kendo Grid 對表頭和資料分表有候選支援；若為 iframe、虛擬捲動或不同欄名需再擴充 Adapter。
+- PDF.js 只解析文字型 PDF；掃描影像需人工閱讀，本版不做 OCR。

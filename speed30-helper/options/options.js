@@ -1,0 +1,14 @@
+import {ROLES,loadTemplates,saveTemplates,importTemplates,exportTemplates} from '../modules/templates/templates.js';
+import {getSettings,setSettings} from '../shared/storage.js';
+const el=id=>document.getElementById(id);let items=[],active='';
+function render(){const list=el('templateList');list.replaceChildren(...items.map(t=>new Option(`${t.favorite?'★ ':''}${t.name}（使用 ${t.useCount||0} 次）`,t.id)));if(active)list.value=active;}
+function show(){const t=items.find(x=>x.id===active);if(!t)return;for(const id of ['name','department','content','classification','caseNumber','approvalLevel','order'])el(id).value=t[id]??'';el('keywords').value=(t.keywords||[]).join(',');el('countersign').value=(t.countersign||[]).join(',');el('favorite').checked=!!t.favorite;}
+async function init(){const s=await getSettings();el('role').replaceChildren(...ROLES.map(r=>new Option(r,r)));el('role').value=s.role;items=await loadTemplates();active=items[0]?.id||'';render();show();}
+el('saveSettings').onclick=async()=>{await setSettings({role:el('role').value,aiEnabled:false});el('message').textContent='設定已儲存。';};
+el('templateList').onchange=()=>{active=el('templateList').value;show();};
+el('new').onclick=()=>{active=crypto.randomUUID();for(const id of ['name','department','keywords','content','classification','caseNumber','approvalLevel','countersign','order'])el(id).value='';el('favorite').checked=false;el('name').focus();};
+el('saveTemplate').onclick=async()=>{const t={id:active,name:el('name').value,department:el('department').value,keywords:el('keywords').value.split(',').map(x=>x.trim()).filter(Boolean),content:el('content').value,classification:el('classification').value,caseNumber:el('caseNumber').value,approvalLevel:el('approvalLevel').value,countersign:el('countersign').value.split(',').map(x=>x.trim()).filter(Boolean),favorite:el('favorite').checked,order:+el('order').value||0,useCount:items.find(x=>x.id===active)?.useCount||0,roles:ROLES};try{items=[...items.filter(x=>x.id!==active),t];items=await saveTemplates(items);render();el('message').textContent='範本已儲存。';}catch(e){el('message').textContent=String(e);}};
+el('delete').onclick=async()=>{if(!confirm('確定刪除此範本？'))return;items=await saveTemplates(items.filter(x=>x.id!==active));active=items[0]?.id||'';render();show();};
+el('export').onclick=()=>{const blob=new Blob([exportTemplates(items)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='speed30-templates.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+el('import').onchange=async()=>{const file=el('import').files?.[0];if(!file)return;try{const incoming=importTemplates(await file.text());if(!confirm(`確認匯入 ${incoming.length} 筆範本並取代目前範本？`))return;items=await saveTemplates(incoming);active=items[0]?.id||'';render();show();el('message').textContent='匯入完成。';}catch(e){el('message').textContent=String(e);}};
+init();

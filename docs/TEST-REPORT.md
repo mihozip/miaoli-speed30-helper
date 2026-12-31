@@ -1,0 +1,9 @@
+# 測試報告
+
+測試日期：2026-12-31。環境：Windows、Node.js 24.20.0、Chrome 本機執行檔、Playwright Chromium、Playwright 1.66.1。命令：`npm ci --ignore-scripts`、`npx playwright install chromium`、`npm test`。
+
+結果：**13 項通過、0 項失敗**。涵蓋 Manifest V3 與最小權限、v0.4 漏檢提醒回歸、民國年日期與期限、24 筆虛構公文完整性、模擬站畫面流程、擴充功能與模擬頁整合、動態翻頁與工具列防重複注入、Session 失效、擬辦既有內容／取消保護、範本匯入匯出與關鍵字推薦、實際合成 PDF 文字解析、欄位擷取、Kendo 分離表頭、HTML 安全清理、附件命名與 ICS。Playwright Chromium 另實際載入未封裝擴充功能，確認 Service Worker、Popup 與設定頁可用。
+
+測試過程發現並修正：附件檔名預期值筆誤；PDF.js 6.5.438 文件物件沒有 `destroy()`；清單空頁應顯示 0；Session 失效時需清除關注標記；原站開啟連結須限定為明確檢視動作。
+
+限制：整合測試使用本機模擬站與 Chrome 頁面注入模組，**尚未**以苗栗正式站及其授權帳號測試；也未完成 Edge 實機驗收。DocNet 巢狀框架、跨頁總數、原站附件、會辦、正式歸檔與校網後台仍列 `[!]`。模擬站通過不能視為正式行政流程驗收。
