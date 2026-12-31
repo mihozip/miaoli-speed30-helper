@@ -23,13 +23,23 @@ async function refresh(){
   items=d?.result?.items||[];for(const item of items)item.marked=!!marks.speed30Marks?.[item.id];
   const hasList=!!d?.result?.at;
   el('todoCount').textContent=hasList?String(items.length):'尚未支援';
-  el('lastUpdate').textContent=d?.result?.at?`最後更新：${new Date(d.result.at).toLocaleString('zh-TW')}`:'尚無清單資料；可手動背景讀取待辦數量。';
+  el('lastUpdate').textContent=d?.result?.at?`目前可見頁 ${items.length} 筆；最後更新：${new Date(d.result.at).toLocaleString('zh-TW')}`:'尚無清單資料；可手動背景讀取待辦數量。';
   const counts={todo:0,countersign:0,approval:0,archive:0};for(const item of items){const s=classifyStatus(item.status);if(s)counts[s]++;}
+  const knownStatus=hasList&&(items.length===0||items.some(x=>classifyStatus(x.status)));
+  const knownDeadline=hasList&&(items.length===0||items.some(x=>x.deadline));
   const stats=el('stats');stats.replaceChildren();
-  for(const [name,value] of [['未處理',hasList?counts.todo:null],['待會辦',hasList?counts.countersign:null],['待決行',hasList?counts.approval:null],['待歸檔',hasList?counts.archive:null],['即將到期',hasList?items.filter(x=>deadlineStatus(x.deadline).code==='soon').length:null],['已逾期',hasList?items.filter(x=>deadlineStatus(x.deadline).code==='overdue').length:null]])stats.append(stat(name,value));
-  const select=el('category');select.replaceChildren(new Option('全部類別',''),...[...new Set(items.map(x=>x.category).filter(Boolean))].map(x=>new Option(x,x)));render();
+  for(const [name,value] of [['未處理',knownStatus?counts.todo:null],['待會辦',knownStatus?counts.countersign:null],['待決行',knownStatus?counts.approval:null],['待歸檔',knownStatus?counts.archive:null],['即將到期',knownDeadline?items.filter(x=>deadlineStatus(x.deadline).code==='soon').length:null],['已逾期',knownDeadline?items.filter(x=>deadlineStatus(x.deadline).code==='overdue').length:null]])stats.append(stat(name,value));
+  const select=el('category');select.replaceChildren(new Option('全部類別',''),...[...new Set(items.map(x=>x.category).filter(Boolean))].map(x=>new Option(x,x)));
+  el('agency').disabled=!items.some(x=>x.agency);el('agency').placeholder=el('agency').disabled?'來文機關尚未支援':'篩選來文機關';
+  el('category').disabled=select.options.length===1;
+  el('sort').disabled=!items.some(x=>x.deadline);
+  render();
 }
 el('probe').onclick=async()=>{el('probe').disabled=true;try{const r=await message('BACKGROUND_TODO_PROBE'),x=r?.result||{};el('probeStatus').textContent=x.sessionAlive===false?'Session 已失效，請重新登入。':x.countParsed?`目前待辦數量：${x.count}`:x.success?'背景連線成功，數量尚未支援。':'背景查詢未成功；請於原站確認。';await refresh();if(x.countParsed)el('todoCount').textContent=String(x.count);}catch(e){el('probeStatus').textContent=String(e);}finally{el('probe').disabled=false;}};
-el('refresh').onclick=refresh;el('test').onclick=()=>message('TEST_REMINDER');el('copy').onclick=()=>navigator.clipboard.writeText(filtered.map(d=>`${d.subject||''}\t${d.agency||''}\t${d.deadline||''}`).join('\n'));
+el('refresh').onclick=async()=>{const result=await message('REFRESH_DOCUMENTS');el('probeStatus').textContent=result?.ok?`已重新讀取目前可見頁 ${result.count} 筆。`:result?.error||'無法更新目前畫面。';await refresh();};
+const diagnostic=document.createElement('button');diagnostic.className='secondary';diagnostic.textContent='複製欄位診斷';diagnostic.title='僅複製表頭名稱、欄位代碼及筆數，不包含公文內容。';
+el('refresh').after(diagnostic);
+diagnostic.onclick=async()=>{const result=await message('GET_PAGE_DIAGNOSTICS');if(!result?.ok){el('probeStatus').textContent=result?.error||'無法取得欄位結構。';return;}await navigator.clipboard.writeText(JSON.stringify({page:result.page,grid:result.grid,editor:result.editor,frames:result.frames},null,2));el('probeStatus').textContent='欄位診斷已複製。請先檢查並遮蔽可能的個資，再提供給開發者。';};
+el('test').onclick=()=>message('TEST_REMINDER');el('copy').onclick=()=>navigator.clipboard.writeText(filtered.map(d=>`${d.subject||''}\t${d.agency||''}\t${d.deadline||''}`).join('\n'));
 for(const id of ['search','agency','category','sort'])el(id).addEventListener(id==='sort'||id==='category'?'change':'input',render);
 refresh();

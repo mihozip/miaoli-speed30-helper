@@ -9,7 +9,7 @@ test('離線模擬站與擴充功能整合',async()=>{
   const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
   const page=await browser.newPage();
   try{
-    await page.addInitScript(()=>{window.__messages=[];window.chrome={runtime:{getURL:path=>`http://127.0.0.1:${location.port}/speed30-helper/${path}`,sendMessage:async msg=>{window.__messages.push(msg);return {ok:true};}},storage:{local:{get:async()=>({}),set:async()=>{}},session:{get:async()=>({}),set:async()=>{}}}};});
+    await page.addInitScript(()=>{window.__messages=[];window.__listeners=[];window.chrome={runtime:{getURL:path=>`http://127.0.0.1:${location.port}/speed30-helper/${path}`,sendMessage:async msg=>{window.__messages.push(msg);return {ok:true};},onMessage:{addListener:fn=>window.__listeners.push(fn)}},storage:{local:{get:async()=>({}),set:async()=>{}},session:{get:async()=>({}),set:async()=>{}}}};});
     await page.goto(`http://127.0.0.1:${port}/simulator/SPEED30/`);
     await page.addScriptTag({url:`http://127.0.0.1:${port}/speed30-helper/content/bootstrap.js`});
     await page.locator('#speed30-helper-host').waitFor();
@@ -18,7 +18,11 @@ test('離線模擬站與擴充功能整合',async()=>{
     await page.waitForTimeout(400);
     assert.equal(await page.locator('#speed30-helper-host').count(),1);
     assert((await page.evaluate(()=>window.__messages.filter(x=>x.type==='SPEED30_DOCUMENTS').length))>=2);
-    await page.locator('#gridBody tr:first-child button').click();
+    const diagnostic=await page.evaluate(()=>new Promise(resolve=>window.__listeners[0]({type:'SPEED30_DIAGNOSTICS'},null,resolve)));
+    assert.equal(diagnostic.grid.found,true);assert(diagnostic.grid.columns.some(x=>x.label==='主旨'));assert.equal(typeof diagnostic.editor.textareas,'number');assert(!JSON.stringify(diagnostic).includes('虛構研習'));
+    const firstId=await page.evaluate(()=>window.__messages.filter(x=>x.type==='SPEED30_DOCUMENTS').at(-1).items[0].id);
+    const opened=await page.evaluate(id=>new Promise(resolve=>window.__listeners[0]({type:'SPEED30_OPEN_VISIBLE_ITEM',id},null,resolve)),firstId);
+    assert.equal(opened.ok,true);
     await page.waitForTimeout(350);
     assert.equal(await page.locator('#speed30-helper-host').count(),1);
     await page.locator('#noteEditor').fill('原有擬辦');
@@ -36,7 +40,7 @@ test('離線模擬站與擴充功能整合',async()=>{
     await page.locator('#parse').click();
     await page.waitForFunction(()=>!document.querySelector('#parseStatus').textContent.includes('解析中'));
     assert.match(await page.locator('#parseStatus').textContent(),/擷取完成/);
-    const parsed=await page.evaluate(async()=>{const grid=document.createElement('div');grid.id='ToDoGrid';grid.innerHTML='<div class="k-grid-header"><table><thead><tr><th>文號</th><th>主旨</th><th>辦理期限</th></tr></thead></table></div><div class="k-grid-content"><table><tbody><tr data-id="mock-1"><td>虛構字001</td><td>虛構研習通知</td><td>115/12/31</td></tr></tbody></table></div>';document.body.append(grid);return (await import('/speed30-helper/adapters/miaoli-speed30/grid.js')).readGrid()[0];});
-    assert.equal(parsed.subject,'虛構研習通知');assert.equal(parsed.deadline,'115/12/31');
+    const parsed=await page.evaluate(async()=>{const grid=document.createElement('div');grid.id='ToDoGrid';grid.innerHTML='<div class="k-grid-header"><table><thead><tr><th data-field="DocNumber">代碼</th><th data-field="SubjectDisplay">案件</th><th data-field="SourceDepartment">來源</th><th data-field="Deadline">辦理日</th></tr></thead></table></div><div class="k-grid-content"><table><tbody><tr data-id="mock-1"><td>虛構字001</td><td>虛構研習通知</td><td>虛構教育處</td><td>115/12/31</td></tr></tbody></table></div>';document.body.append(grid);return (await import('/speed30-helper/adapters/miaoli-speed30/grid.js')).readGrid()[0];});
+    assert.equal(parsed.subject,'虛構研習通知');assert.equal(parsed.agency,'虛構教育處');assert.equal(parsed.deadline,'115/12/31');
   }finally{await browser.close();await new Promise(r=>server.close(r));}
 });

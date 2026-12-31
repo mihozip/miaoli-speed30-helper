@@ -13,6 +13,16 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
       case 'SPEED30_DOCUMENTS': if(!sender.tab?.url?.startsWith(`${BASE}/SPEED30/`))throw Error('來源不符'); await setDocuments(Array.isArray(msg.items)?msg.items.slice(0,500):[]);return {ok:true};
       case 'SPEED30_LOGOUT': await clearDocuments();return {ok:true};
       case 'GET_DOCUMENTS': return {ok:true,result:await getDocuments()};
+      case 'REFRESH_DOCUMENTS': {
+        const tabs=(await chrome.tabs.query({url:`${BASE}/SPEED30/*`})).sort((a,b)=>Number(b.active)-Number(a.active));
+        for(const tab of tabs){try{const result=await chrome.tabs.sendMessage(tab.id,{type:'SPEED30_READ_VISIBLE_GRID'});if(result?.ok){await setDocuments(result.items);return {ok:true,count:result.items.length};}}catch{}}
+        return {ok:false,error:'找不到目前可讀取的公文清單畫面。'};
+      }
+      case 'GET_PAGE_DIAGNOSTICS': {
+        const tabs=(await chrome.tabs.query({url:`${BASE}/SPEED30/*`})).sort((a,b)=>Number(b.active)-Number(a.active));
+        for(const tab of tabs){try{const result=await chrome.tabs.sendMessage(tab.id,{type:'SPEED30_DIAGNOSTICS'});if(result?.ok)return result;}catch{}}
+        return {ok:false,error:'找不到可診斷的公文畫面。'};
+      }
       case 'GET_TODAY_STATUS':return {ok:true,result:await todayStatus()};
       case 'BACKGROUND_TODO_PROBE':return {ok:true,result:await backgroundTodoProbe()};
       case 'TEST_REMINDER':await chrome.notifications.create(`speed30-test-${Date.now()}`,{type:'basic',iconUrl:'assets/icon128.png',title:'SPEED30 公文小助手測試',message:'提醒功能正常。',priority:1});return {ok:true};

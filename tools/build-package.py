@@ -1,9 +1,11 @@
 """建立可直接解壓載入的苗栗版安裝包。"""
 from pathlib import Path
+import json
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "speed30-helper-miaoli-v1.0.0.zip"
+VERSION = json.loads((ROOT / "speed30-helper/manifest.json").read_text(encoding="utf-8"))["version"]
+OUTPUT = ROOT / f"speed30-helper-miaoli-v{VERSION}.zip"
 INCLUDE = [
     "README.md", "INSTALL.md", "USER-GUIDE.md", "SECURITY.md", "PRIVACY.md",
     "THIRD-PARTY-NOTICES.md", "CHANGELOG.md", "docs/TEST-REPORT.md",

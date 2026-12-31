@@ -11,6 +11,13 @@ test('未封裝擴充功能實際載入及 Popup／設定頁',async()=>{
     await page.goto(`${base}/popup/index.html`);await page.locator('#todoCount').waitFor();
     assert.equal(await page.locator('#todoCount').textContent(),'尚未支援');
     assert.equal(await page.locator('#morning').textContent(),'尚未檢查');
+    await page.evaluate(()=>chrome.storage.session.set({speed30CurrentDocuments:{at:Date.now(),items:[{id:'test-only',subject:'虛構測試案件',agency:null,deadline:null,category:null,status:null,number:null}]}}));
+    await page.reload();await page.locator('#documents .doc').waitFor();
+    assert.match(await page.locator('#stats').textContent(),/尚未支援/);
+    assert.equal(await page.locator('#agency').isDisabled(),true);
+    assert.equal(await page.locator('#sort').isDisabled(),true);
+    await page.locator('#refresh').click();
+    assert.match(await page.locator('#probeStatus').textContent(),/找不到目前可讀取/);
     await page.goto(`${base}/options/index.html`);await page.locator('#templateList option').first().waitFor();
     assert.equal(await page.locator('#templateList option').count(),24);
     await page.locator('#role').selectOption('資訊組長');await page.locator('#saveSettings').click();
