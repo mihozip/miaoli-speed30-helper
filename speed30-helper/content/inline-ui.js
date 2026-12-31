@@ -1,5 +1,6 @@
 import {getGrid, getGridRows, getGridColumnIndices, readGrid} from '../adapters/miaoli-speed30/grid.js';
 import {isEditorPage} from './page-detector.js';
+import {getSettings} from '../shared/storage.js';
 import {openPanelForDocument, openPanelTab, triggerToolbarAction, togglePanel, setInlineBarMounted, refreshToolbarStatus, syncDockSide} from './toolbar.js';
 import {openSettingsModal, closeSettingsModal} from './settings-modal.js';
 
@@ -56,6 +57,7 @@ function buildInlineBar(mode, docCount) {
     .brand{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;border:0;background:#2c4f85;color:#fff;font:700 12.5px/1.3 inherit;cursor:pointer;white-space:nowrap}
     .brand:hover{background:#223f6b}
     .btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;border:1px solid #cddceb;background:#fff;color:#2c4f85;font:600 12.5px/1.3 inherit;cursor:pointer;white-space:nowrap}
+    .btn[hidden]{display:none}
     .btn:hover{background:#edf4fc;border-color:#2c4f85}
     .btn:focus-visible,.brand:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
     .count{background:#1885e6;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700;margin-left:2px}
@@ -101,6 +103,9 @@ function buildInlineBar(mode, docCount) {
     addBtn('欄位診斷', 'action:diagnostics');
     addBtn('設定與範本', 'settings');
     addBtn('展開完整面板', 'tab:sign');
+    const aiBtn = root.querySelector('button[data-cmd="action:ai"]');
+    if (aiBtn) aiBtn.hidden = true;
+    getSettings().then(s => { if (aiBtn) aiBtn.hidden = !s.aiEnabled; }).catch(() => {});
   } else {
     addBtn('清單預擬辦', 'tab:list', docCount);
     addBtn('公文轉換／ZIP', 'page:converter/index.html');
@@ -114,7 +119,7 @@ function buildInlineBar(mode, docCount) {
     const cmd = btn?.dataset?.cmd;
     if (!cmd) return;
     if (cmd === 'toggle') { togglePanel(); return; }
-    if (cmd === 'settings') { openSettingsModal({ onSaved: async () => { await syncDockSide(); refreshToolbarStatus(); } }); return; }
+    if (cmd === 'settings') { openSettingsModal({ onSaved: async () => { await syncDockSide(); syncInlineUI(); refreshToolbarStatus(); } }); return; }
     if (cmd.startsWith('tab:')) { openPanelTab(cmd.slice(4)); return; }
     if (cmd.startsWith('action:')) { triggerToolbarAction(cmd.slice(7)); return; }
     if (cmd.startsWith('page:')) { openExtensionPage(cmd.slice(5)); }
@@ -148,6 +153,9 @@ export function syncInlineUI() {
   } else if (mode === 'list') {
     const countBadge = existing.shadowRoot?.querySelector('.count');
     if (countBadge) countBadge.textContent = String(docs.length);
+  } else if (mode === 'editor') {
+    const aiBtn = existing.shadowRoot?.querySelector('button[data-cmd="action:ai"]');
+    if (aiBtn) getSettings().then(s => { aiBtn.hidden = !s.aiEnabled; }).catch(() => {});
   }
 
   if (!isEditor) syncRowButtons(docs);

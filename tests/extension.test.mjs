@@ -47,13 +47,15 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     await page.goto(`${base}/options/index.html`);
     await page.locator('#templateList option').first().waitFor();
     assert.equal(await page.locator('#templateList option').count(), 24);
-    assert.equal(await page.locator('#aiEnabled').isChecked(), false);
+    assert.equal(await page.locator('#aiDetails').evaluate(el => el.open), false);
     await page.locator('#role').selectOption('資訊組長');
     await page.locator('#saveSettings').click();
     const settings = await page.evaluate(() => chrome.storage.local.get('speed30Settings'));
     assert.equal(settings.speed30Settings.role, '資訊組長');
     assert.equal(settings.speed30Settings.aiEnabled, false);
-    // 驗證外部雲端 AI 端點會被設定頁直接阻擋
+    // 展開進階 AI 區塊後驗證外部雲端 AI 端點會被直接阻擋
+    await page.locator('#aiDetails > summary').click();
+    assert.equal(await page.locator('#aiEnabled').isChecked(), false);
     await page.locator('#aiEndpoint').fill('https://api.openai.com/v1');
     await page.locator('#saveSettings').click();
     assert.match(await page.locator('#aiStatus').textContent(), /僅允許本機模型端點/);
@@ -141,15 +143,17 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     assert.equal(await page.locator('.speed30-row-secret').count(), 1);
     assert.equal(await page.locator('.speed30-row-btn.primary').count(), 1);
 
-    // 測試點擊內嵌工具條「設定與範本」改為同頁跳出 Modal，不開新分頁
+    // 測試點擊內嵌工具條「設定與範本」改為同頁跳出 Modal，且本機 AI 進階區預設收合
     const pagesBefore = context.pages().length;
     await inlineBar.locator('[data-cmd="settings"]').click();
     const settingsModal = page.locator('#speed30-settings-modal');
     await settingsModal.waitFor({ timeout: 3000 });
     assert.equal(context.pages().length, pagesBefore);
+    assert.equal(await settingsModal.locator('#mAiDetails').evaluate(el => el.open), false);
     await settingsModal.locator('#mRole').selectOption('總務主任');
     await settingsModal.locator('#mSaveSettings').click();
     assert.match(await settingsModal.locator('#mAiStatus').textContent(), /設定已儲存並即時套用/);
+    await settingsModal.locator('#mAiDetails > summary').click();
     await settingsModal.locator('#mAiEndpoint').fill('https://api.openai.com/v1');
     await settingsModal.locator('#mSaveSettings').click();
     assert.match(await settingsModal.locator('#mAiStatus').textContent(), /僅允許本機模型端點/);
@@ -188,9 +192,11 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
       host.locator('#btnOpenWithDraft').click()
     ]);
 
-    // 2. 進入 Editor 後透過頂部內嵌工具條展開抽屜：自動看到「清單預擬辦草稿」並一鍵確認填入
+    // 2. 進入 Editor 後透過頂部內嵌工具條展開抽屜：AI 未啟用時隱藏 AI 按鈕，自動看到「清單預擬辦草稿」並一鍵確認填入
     await inlineBar.waitFor({ timeout: 5000 });
+    assert.equal(await inlineBar.locator('[data-cmd="action:ai"]').isHidden(), true);
     await inlineBar.locator('[data-cmd="toggle"]').click();
+    assert.equal(await host.locator('[data-action="ai"]').isHidden(), true);
     await host.locator('#pendingBanner').waitFor({ state: 'visible', timeout: 3000 });
     assert.match(await host.locator('#pendingBanner').textContent(), /1150012345/);
     assert.match(await host.locator('#pendingBanner').textContent(), /擬派員參加研習/);

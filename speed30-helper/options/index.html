@@ -7,14 +7,19 @@
   <section class="card">
     <h2>個人設定</h2>
     <div class="row"><label for="role">職務</label><select id="role"></select></div>
-    <h3>本機 AI 模型擴充（選配，預設關閉）</h3>
-    <p class="notice">核心功能不需 AI 即可使用。依專案資安規範，本功能<strong>僅支援本機模型端點</strong>（<code>127.0.0.1</code>／<code>localhost</code>，如 Ollama、LM Studio、llama.cpp），<strong>禁止將真實公文傳送至外部雲端 AI（如 ChatGPT／Gemini）</strong>。所有送出前均先去識別化並由人工逐次確認，產出僅供草稿參考。</p>
-    <div class="row"><label for="aiEnabled">啟用本機 AI 輔助草稿</label><input id="aiEnabled" type="checkbox"></div>
-    <div class="row"><label for="aiProtocol">本機 API 協定</label><select id="aiProtocol"><option value="ollama">Ollama 原生（/api/chat）</option><option value="openai-local">OpenAI 相容本機 API（LM Studio／llama.cpp，/v1/chat/completions）</option></select></div>
-    <div class="row"><label for="aiEndpoint">本機端點網址（僅限 localhost / 127.0.0.1）</label><input id="aiEndpoint" placeholder="http://127.0.0.1:11434"></div>
-    <div class="row"><label for="aiModel">模型名稱</label><input id="aiModel" placeholder="例如 gemma3:4b 或 qwen2.5:7b"></div>
-    <div class="row"><label for="aiToken">本機驗證 Token（選填，僅存本次瀏覽器工作階段，不落盤）</label><input id="aiToken" type="password" autocomplete="off" placeholder="本機服務未設驗證時請留空"></div>
-    <div class="toolbar"><button id="saveSettings">儲存設定</button><button id="testAi" type="button" class="secondary">測試本機模型連線</button></div>
+    <details id="aiDetails" style="margin:10px 0;padding:8px 10px;border:1px solid #d4e2f0;border-radius:8px">
+      <summary style="cursor:pointer;font-weight:700">進階選配：本機 AI 模型擴充（預設關閉，有需要再展開）</summary>
+      <div style="margin-top:8px">
+        <p class="notice">核心功能不需 AI 即可使用。依專案資安規範，本功能<strong>僅支援本機模型端點</strong>（<code>127.0.0.1</code>／<code>localhost</code>，如 Ollama、LM Studio、llama.cpp），<strong>禁止將真實公文傳送至外部雲端 AI（如 ChatGPT／Gemini）</strong>。所有送出前均先去識別化並由人工逐次確認，產出僅供草稿參考。</p>
+        <div class="row"><label for="aiEnabled">啟用本機 AI 輔助草稿</label><input id="aiEnabled" type="checkbox"></div>
+        <div class="row"><label for="aiProtocol">本機 API 協定</label><select id="aiProtocol"><option value="ollama">Ollama 原生（/api/chat）</option><option value="openai-local">OpenAI 相容本機 API（LM Studio／llama.cpp，/v1/chat/completions）</option></select></div>
+        <div class="row"><label for="aiEndpoint">本機端點網址（僅限 localhost / 127.0.0.1）</label><input id="aiEndpoint" placeholder="http://127.0.0.1:11434"></div>
+        <div class="row"><label for="aiModel">模型名稱</label><input id="aiModel" placeholder="例如 gemma3:4b 或 qwen2.5:7b"></div>
+        <div class="row"><label for="aiToken">本機驗證 Token（選填，僅存本次瀏覽器工作階段，不落盤）</label><input id="aiToken" type="password" autocomplete="off" placeholder="本機服務未設驗證時請留空"></div>
+        <div class="toolbar"><button id="testAi" type="button" class="secondary">測試本機模型連線</button></div>
+      </div>
+    </details>
+    <div class="toolbar"><button id="saveSettings">儲存設定</button></div>
     <p id="aiStatus" role="status"></p>
   </section>
 

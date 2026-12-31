@@ -332,6 +332,10 @@ export async function refreshToolbarStatus() {
 
   const pendingRes = await sendRuntime({ type: 'GET_PENDING_OPINION_DRAFT' });
   pendingDraft = pendingRes?.ok ? pendingRes.result : null;
+  const aiBtn = root.querySelector('button[data-action="ai"]');
+  if (aiBtn) {
+    getSettings().then(s => { aiBtn.hidden = !s.aiEnabled; }).catch(() => {});
+  }
 
   const applyDraft = async (content, clearPending = false) => {
     const target = selectedCandidate(root);
@@ -403,6 +407,7 @@ export function mountToolbar() {
     .banner-body{font-size:13px;background:#fff;border:1px solid #efd79c;border-radius:6px;padding:7px 9px;white-space:pre-wrap;color:#14283b}
     .banner-actions{display:flex;gap:6px}
     button{cursor:pointer;border:1px solid #2c4f85;border-radius:5px;padding:7px 11px;background:#2c4f85;color:#fff;font:600 13px/1.3 inherit}
+    button[hidden]{display:none}
     button:hover{background:#223f6b}
     button.secondary{background:#fff;color:#2c4f85;border:1px solid #c5d7ea}
     button.secondary:hover{background:#edf4fc;border-color:#2c4f85}
@@ -519,7 +524,7 @@ export function mountToolbar() {
               <button type="button" data-action="templates">常用範本</button>
               <button type="button" data-action="countersign">快速會辦</button>
               <button type="button" data-action="summary">公文摘要</button>
-              <button type="button" data-action="ai">AI 建議（本機）</button>
+              <button type="button" data-action="ai" hidden>AI 建議（本機）</button>
               <button type="button" data-action="subject" class="secondary">複製主旨</button>
             </div>
           </div>

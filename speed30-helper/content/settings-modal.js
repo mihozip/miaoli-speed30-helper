@@ -61,13 +61,21 @@ export async function openSettingsModal({ onSaved } = {}) {
     button.secondary:hover,label.file-btn:hover{background:#edf4fc;border-color:#2c4f85}
     button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
     .status{margin:0;font-size:12.5px;color:#244476;min-height:18px;white-space:pre-wrap}
+    details.advanced{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:10px 14px}
+    details.advanced > summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#2c4f85;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none}
+    details.advanced > summary::-webkit-details-marker{display:none}
+    details.advanced > summary::after{content:'展開 ▾';font-size:12px;font-weight:600;color:#5a7490}
+    details.advanced[open] > summary::after{content:'收合 ▴'}
+    details.advanced .adv-body{margin-top:10px;display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid #e4edf6}
     @media(prefers-color-scheme:dark){
       .dialog{background:#141f2b;border-color:#354d66;color:#eef4f8}
       .tabs{background:#1b2a3a;border-color:#354d66}
       .tab{color:#b9d0e8}
       .tab.active{background:#2f5d9f;color:#fff}
-      .card{background:#1c2b3b;border-color:#354d66}
-      .card h3,.field label,.check-row,.status{color:#d5e6f8}
+      .card,details.advanced{background:#1c2b3b;border-color:#354d66}
+      .card h3,.field label,.check-row,.status,details.advanced > summary{color:#d5e6f8}
+      details.advanced > summary::after{color:#9ab2ca}
+      details.advanced .adv-body{border-top-color:#354d66}
       .notice{background:#153047;border-color:#2d5678;color:#d5e6f8}
       input[type="text"],input[type="password"],input[type="number"],select,textarea{background:#101923;color:#eef4f8;border-color:#445e78}
       button.secondary,label.file-btn{background:#233548;color:#dce9f7;border-color:#445e78}
@@ -91,26 +99,30 @@ export async function openSettingsModal({ onSaved } = {}) {
               <div class="field"><label for="mRole">職務</label><select id="mRole"></select></div>
               <div class="field"><label for="mSide">工作抽屜預設停靠位置</label><select id="mSide"><option value="right">畫面右側</option><option value="left">畫面左側</option></select></div>
             </div>
-          </div>
-          <div class="card">
-            <h3>本機 AI 模型擴充（選配，預設關閉）</h3>
-            <p class="notice">依專案資安規範僅支援本機模型端點（127.0.0.1／localhost，如 Ollama、LM Studio），禁止將真實公文傳送至外部雲端 AI（ChatGPT／Gemini）。本機 Token 僅暫存本次瀏覽器工作階段不落盤。</p>
-            <label class="check-row"><input id="mAiEnabled" type="checkbox"> 啟用本機 AI 輔助草稿</label>
-            <div class="grid2">
-              <div class="field"><label for="mAiProtocol">本機 API 協定</label><select id="mAiProtocol"><option value="ollama">Ollama 原生（/api/chat）</option><option value="openai-local">OpenAI 相容本機 API（/v1/chat/completions）</option></select></div>
-              <div class="field"><label for="mAiModel">模型名稱</label><input id="mAiModel" type="text" placeholder="gemma3:4b"></div>
-            </div>
-            <div class="grid2">
-              <div class="field"><label for="mAiEndpoint">本機端點網址（限 localhost / 127.0.0.1）</label><input id="mAiEndpoint" type="text" placeholder="http://127.0.0.1:11434"></div>
-              <div class="field"><label for="mAiToken">本機驗證 Token（選填）</label><input id="mAiToken" type="password" autocomplete="off" placeholder="未設驗證時請留空"></div>
-            </div>
             <div class="toolbar">
               <button type="button" class="primary" id="mSaveSettings">儲存設定並套用</button>
-              <button type="button" class="secondary" id="mTestAi">測試本機模型連線</button>
-              <button type="button" class="secondary" id="mOpenFullOptions" title="初次授權本機 AI 權限時可開啟完整選項頁">授權本機權限頁</button>
             </div>
             <p class="status" id="mAiStatus" role="status"></p>
           </div>
+          <details class="advanced" id="mAiDetails">
+            <summary>進階選配：本機 AI 模型擴充（預設關閉，有需要再展開）</summary>
+            <div class="adv-body">
+              <p class="notice">一般使用不需設定 AI。依專案資安規範僅支援本機模型端點（127.0.0.1／localhost，如 Ollama、LM Studio），禁止將真實公文傳送至外部雲端 AI（ChatGPT／Gemini）。本機 Token 僅暫存本次瀏覽器工作階段不落盤。</p>
+              <label class="check-row"><input id="mAiEnabled" type="checkbox"> 啟用本機 AI 輔助草稿</label>
+              <div class="grid2">
+                <div class="field"><label for="mAiProtocol">本機 API 協定</label><select id="mAiProtocol"><option value="ollama">Ollama 原生（/api/chat）</option><option value="openai-local">OpenAI 相容本機 API（/v1/chat/completions）</option></select></div>
+                <div class="field"><label for="mAiModel">模型名稱</label><input id="mAiModel" type="text" placeholder="gemma3:4b"></div>
+              </div>
+              <div class="grid2">
+                <div class="field"><label for="mAiEndpoint">本機端點網址（限 localhost / 127.0.0.1）</label><input id="mAiEndpoint" type="text" placeholder="http://127.0.0.1:11434"></div>
+                <div class="field"><label for="mAiToken">本機驗證 Token（選填）</label><input id="mAiToken" type="password" autocomplete="off" placeholder="未設驗證時請留空"></div>
+              </div>
+              <div class="toolbar">
+                <button type="button" class="secondary" id="mTestAi">測試本機模型連線</button>
+                <button type="button" class="secondary" id="mOpenFullOptions" title="初次授權本機 AI 權限時可開啟完整選項頁">授權本機權限頁</button>
+              </div>
+            </div>
+          </details>
         </section>
 
         <section class="pane" data-pane="templates" hidden>
@@ -314,6 +326,7 @@ export async function openSettingsModal({ onSaved } = {}) {
   $('mRole').value = settings.role || '文書人員';
   $('mSide').value = settings.panelSide === 'left' ? 'left' : 'right';
   $('mAiEnabled').checked = !!settings.aiEnabled;
+  $('mAiDetails').open = !!settings.aiEnabled;
   $('mAiProtocol').value = settings.aiProtocol || 'ollama';
   $('mAiEndpoint').value = settings.aiEndpoint || 'http://127.0.0.1:11434';
   $('mAiModel').value = settings.aiModel || 'gemma3:4b';

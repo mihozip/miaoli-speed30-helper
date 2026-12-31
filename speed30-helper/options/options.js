@@ -35,6 +35,7 @@ async function init() {
   el('role').replaceChildren(...ROLES.map(r => new Option(r, r)));
   el('role').value = s.role;
   el('aiEnabled').checked = !!s.aiEnabled;
+  if (el('aiDetails')) el('aiDetails').open = !!s.aiEnabled;
   el('aiProtocol').value = s.aiProtocol || 'ollama';
   el('aiEndpoint').value = s.aiEndpoint || 'http://127.0.0.1:11434';
   el('aiModel').value = s.aiModel || 'gemma3:4b';

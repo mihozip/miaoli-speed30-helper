@@ -1,4 +1,4 @@
-# SPEED30 公文小助手｜苗栗縣學校版 v1.0.8
+# SPEED30 公文小助手｜苗栗縣學校版 v1.0.9
 
 本專案提供 Chrome／Edge Manifest V3 擴充功能，服務苗栗縣學校行政同仁。擴充功能原始碼及可載入目錄在 `speed30-helper/`；原 v0.4 ZIP 與解壓後程式保留在根目錄及 `backups/`。本版離線測試通過，苗栗正式站介接項目列於 `docs/PENDING-VERIFICATION.md`。
 
