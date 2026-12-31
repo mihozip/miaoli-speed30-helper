@@ -6,6 +6,7 @@ test-results/
 *.log
 參考圖片/
 *.pdf
+!docs/SPEED30-Helper-Miaoli-Guide.pdf
 # 本機保留舊版備份與 v1.0.10（含）以下安裝包，不上傳至 GitHub
 backups/
 speed30-helper-v0.4/

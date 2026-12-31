@@ -1,6 +1,7 @@
 # 安裝與更新說明（v1.3.0）
 
-> 開發者：**苗栗縣永貞國小彭智標開發**
+> 開發者：**苗栗縣永貞國小彭智標開發**  
+> 完整圖文操作手冊 PDF（含 7 張操作畫面說明）：https://github.com/mihozip/miaoli-speed30-helper/releases/latest/download/SPEED30-Helper-Miaoli-Guide.pdf
 
 ## 方式一：Windows 桌面一鍵安裝與更新工具（推薦，免手動解壓覆蓋）
 

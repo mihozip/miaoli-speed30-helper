@@ -11,7 +11,9 @@
    - 新增掃描 `.aside .right-panel-wrapper` 歷史簽核卡片之 `擬：…` 意見（排除自身輸入框與密件），並補強左欄 `來文附件 / 參考附件` 清單擷取。
 3. **Windows 單檔桌面一鍵安裝／更新工具與石虎 `.ico`（`tools/Miaoli-SPEED30-Updater.cmd`、`speed30-helper/assets/icon.ico`、`.gitattributes`）**
    - 建立純明文單檔 Polyglot `.cmd`（CRLF 換行、UTF-8 無 BOM），實機經 `cmd /c` 通過「全新下載安裝＋備份自身＋建立桌面石虎捷徑『更新苗栗公文小助手』」與「已最新版免重複下載」兩連測，並上架至 GitHub Release `v1.3.0` 納入 `README.md` 與 `INSTALL.md` 首選安裝方式。
-4. **測試、商店截圖與發佈**
+4. **完整 8 頁圖文安裝與操作說明書 PDF（`docs/SPEED30-Helper-Miaoli-Guide.pdf`、`tools/capture-manual-screens.mjs`、`tools/build-user-manual-pdf.mjs`）**
+   - 以離線虛構模擬畫面補拍設定視窗、Popup 與安裝步驟圖解，並用 Playwright Chromium 產出 8 頁 A4 完整圖文 PDF（含封面、目錄、6 章操作畫面說明與常見問題排除），經逐頁目視檢查排版無誤後推送至 GitHub 儲存庫並掛載至 Release `v1.3.0`。
+5. **測試、商店截圖與發佈**
    - `tests/extension.test.mjs` 新增實機同款三欄融合版面測試，`npm test` **19 項全過**；同步以新三欄介面重拍 `store-assets/screenshot-2-editor-1280x800.png`，打包 `speed30-helper-miaoli-v1.3.0.zip` 與 `store-assets/speed30-helper-miaoli-v1.3.0-store.zip`，發佈 GitHub Release `v1.3.0`。
 
 ## v1.2.4 本機 AI 智慧自動判斷「自行擬稿／核稿把關」與單則批示帶入（2026-12-31）

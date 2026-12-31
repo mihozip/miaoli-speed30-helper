@@ -10,6 +10,8 @@
 
 ## 快速安裝（3 分鐘完成）
 
+> **圖文操作手冊 PDF（8 頁完整畫面步驟）**：**[點此下載 SPEED30-Helper-Miaoli-Guide.pdf](https://github.com/mihozip/miaoli-speed30-helper/releases/latest/download/SPEED30-Helper-Miaoli-Guide.pdf)**（或線上檢視 [docs/SPEED30-Helper-Miaoli-Guide.pdf](docs/SPEED30-Helper-Miaoli-Guide.pdf)）
+
 ### 方式一：Windows 桌面一鍵安裝與更新（最推薦給一般老師，免解壓、日後雙擊桌面圖示 3 秒更新）
 1. 直接下載單一工具檔：**[Miaoli-SPEED30-Updater.cmd](https://github.com/mihozip/miaoli-speed30-helper/releases/latest/download/Miaoli-SPEED30-Updater.cmd)**（純明文開源，僅下載 GitHub 官方安裝包，免系統管理員權限）。
 2. 點兩下執行 `Miaoli-SPEED30-Updater.cmd`（若 Windows 跳出「Windows 已保護您的電腦」，點 **「其他資訊」→「仍要執行」** 即可）：
@@ -115,6 +117,7 @@ python -m http.server 8000 --directory simulator
 
 ## 相關文件與授權
 
+- 圖文安裝與操作手冊 PDF：[docs/SPEED30-Helper-Miaoli-Guide.pdf](docs/SPEED30-Helper-Miaoli-Guide.pdf)
 - 安裝說明：[INSTALL.md](INSTALL.md)
 - 上架商店指南（Edge 免費／Chrome）：[docs/STORE-SUBMISSION-GUIDE.md](docs/STORE-SUBMISSION-GUIDE.md)
 - 隱私權政策：[PRIVACY.md](PRIVACY.md)
