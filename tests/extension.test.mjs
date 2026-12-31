@@ -18,7 +18,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/popup/index.html`);
     await page.locator('#todoCount').waitFor();
-    assert.match(await page.locator('#versionLine').textContent(), /v1\.3\.1/);
+    assert.match(await page.locator('#versionLine').textContent(), /v1\.3\.2/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#downloadUpdater').isVisible(), true);
     assert.equal(await page.locator('#todoCount').textContent(), '尚未支援');
@@ -49,7 +49,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/options/index.html`);
     await page.locator('#templateList option').first().waitFor();
-    assert.match(await page.locator('#versionHeading').textContent(), /v1\.3\.1/);
+    assert.match(await page.locator('#versionHeading').textContent(), /v1\.3\.2/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#autoUpdateNotice').isChecked(), true);
 
@@ -165,7 +165,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
       if (url.includes('/SPEED30/List')) {
         return route.fulfill({
           contentType: 'text/html; charset=utf-8',
-          body: `<!doctype html><html lang="zh-Hant"><body>
+          body: `<!doctype html><html lang="zh-Hant"><head><style>.k-grid-header th{background:#2a6f4e;color:#fff}</style></head><body>
             <main data-speed-funcid="ToDoCaseHandling">
               <div id="ToDoGrid" class="k-grid">
                 <div class="k-grid-header"><table><thead><tr>
@@ -210,6 +210,8 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(await inlineBar.locator('#bar button').count(), 3);
     assert.equal(await page.locator('.speed30-due-badge').count(), 2);
     assert.equal(await page.locator('.speed30-row-secret').count(), 1);
+    // 驗證自動跟隨原站綠色主題（#2a6f4e），而非寫死藍色
+    await page.waitForFunction(() => document.getElementById('speed30-inline-bar')?.style.getPropertyValue('--s30-primary') === '#2a6f4e', null, { timeout: 3000 });
     // 驗證自動更新橫幅顯示並可一鍵略過此版
     await inlineBar.locator('#updateBanner').waitFor({ state: 'visible', timeout: 3000 });
     assert.match(await inlineBar.locator('#updateBanner').textContent(), /v9\.9\.9/);
@@ -224,11 +226,16 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(context.pages().length, pagesBefore);
     assert.equal(await modal.locator('#mAiDetails').evaluate(el => el.open), false);
     assert.equal(await modal.locator('#mDiagDetails').evaluate(el => el.open), false);
-    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.3\.1/);
+    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.3\.2/);
     assert.equal(await modal.locator('#mCheckUpdate').isVisible(), true);
     assert.equal(await modal.locator('#mDownloadUpdater').isVisible(), true);
     assert.equal(await modal.locator('#mAutoUpdate').isChecked(), true);
     await modal.locator('#mRole').selectOption('總務主任');
+    // 驗證手動切換主題顏色立即預覽換色，改回 auto 則恢復自動跟隨原站綠色
+    await modal.locator('#mTheme').selectOption('purple');
+    assert.equal(await modal.evaluate(el => el.style.getPropertyValue('--s30-primary')), '#63479a');
+    await modal.locator('#mTheme').selectOption('auto');
+    assert.equal(await modal.evaluate(el => el.style.getPropertyValue('--s30-primary')), '#2a6f4e');
     await modal.locator('#mSaveSettings').click();
     assert.match(await modal.locator('#mAiStatus').textContent(), /設定已儲存並即時套用/);
     // 驗證展開本機 AI 後，測試結果直接顯示在按鈕正下方 #mAiTestStatus（不會躲在捲軸上方）

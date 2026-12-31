@@ -8,7 +8,10 @@ import {makeICS, googleCalendarUrl} from '../modules/calendar/ics.js';
 import {attachmentNames} from '../modules/attachments/naming.js';
 import {unzipBuffer, classifyZipEntries} from '../modules/attachments/zip.js';
 import {renderFilePreview, clearPreviewUrls} from '../modules/preview/viewer.js';
-import {consumeConverterDraft, getSettings} from '../shared/storage.js';
+import {consumeConverterDraft, getSettings, getDetectedThemeHex} from '../shared/storage.js';
+import {applyStoredTheme} from '../modules/theme/detect.js';
+
+applyStoredTheme({ getSettings, getDetectedThemeHex }).catch(() => {});
 
 const el = id => document.getElementById(id);
 let draft = null;

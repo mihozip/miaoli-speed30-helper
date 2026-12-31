@@ -1,6 +1,10 @@
 import {deadlineStatus, parseDate} from '../shared/utils.js';
 import {classifyStatus} from '../adapters/miaoli-speed30/workflow.js';
 import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
+import {applyStoredTheme} from '../modules/theme/detect.js';
+import {getSettings, getDetectedThemeHex} from '../shared/storage.js';
+
+applyStoredTheme({ getSettings, getDetectedThemeHex }).catch(() => {});
 
 const el = id => document.getElementById(id);
 let items = [], filtered = [];

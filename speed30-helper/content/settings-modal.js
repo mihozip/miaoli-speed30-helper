@@ -1,9 +1,10 @@
 import {ROLES, loadTemplates, saveTemplates, importTemplates, exportTemplates} from '../modules/templates/templates.js';
 import {assertLocalEndpoint} from '../modules/ai/provider.js';
 import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
+import {THEME_PRESETS, detectHostThemeColor, resolveThemePalette, applyPaletteVars} from '../modules/theme/detect.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {isEditorPage, pageState} from './page-detector.js';
-import {getSettings, setSettings} from '../shared/storage.js';
+import {getSettings, setSettings, getDetectedThemeHex, setDetectedThemeHex} from '../shared/storage.js';
 
 const MODAL_ID = 'speed30-settings-modal';
 const RELOAD_HINT = '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁後再操作。';
@@ -79,47 +80,47 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483645';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-    :host{font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
+    :host{--s30-primary:#2c4f85;--s30-primary-hover:#223f6b;--s30-soft:#edf4fc;--s30-soft2:#e3eef9;--s30-border:#cddceb;--s30-border-strong:#bfd2e6;--s30-text:#244476;--s30-on-primary:#ffffff;font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
     *{box-sizing:border-box}
     .backdrop{position:fixed;inset:0;background:rgba(15,35,60,.48);display:flex;align-items:center;justify-content:center;padding:16px}
-    .dialog{width:min(960px,95vw);height:min(86vh,780px);background:#f4f7fb;border:1px solid #cddceb;border-radius:12px;box-shadow:0 16px 48px rgba(15,35,60,.34);display:flex;flex-direction:column;overflow:hidden}
-    .header{background:#2c4f85;color:#fff;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+    .dialog{width:min(960px,95vw);height:min(86vh,780px);background:#f4f7fb;border:1px solid var(--s30-border);border-radius:12px;box-shadow:0 16px 48px rgba(15,35,60,.34);display:flex;flex-direction:column;overflow:hidden}
+    .header{background:var(--s30-primary);color:var(--s30-on-primary);padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
     .header h2{margin:0;font-size:15.5px}
-    .close-btn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:6px;padding:4px 10px;font:600 13px/1.2 inherit;cursor:pointer}
+    .close-btn{background:rgba(255,255,255,.18);color:var(--s30-on-primary);border:1px solid rgba(255,255,255,.32);border-radius:6px;padding:4px 10px;font:600 13px/1.2 inherit;cursor:pointer}
     .close-btn:hover{background:rgba(255,255,255,.3)}
-    .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px;background:#e9f0f8;border-bottom:1px solid #d4e2f0;flex:none}
-    .tab{border:0;border-radius:999px;padding:6px 14px;background:transparent;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
-    .tab.active{background:#2c4f85;color:#fff}
+    .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px;background:var(--s30-soft);border-bottom:1px solid var(--s30-border);flex:none}
+    .tab{border:0;border-radius:999px;padding:6px 14px;background:transparent;color:var(--s30-text);font:600 13px/1.2 inherit;cursor:pointer}
+    .tab.active{background:var(--s30-primary);color:var(--s30-on-primary)}
     .content{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
     .content.frame-mode{padding:0;overflow:hidden}
     .pane{display:flex;flex-direction:column;gap:10px}
     .pane.frame-pane{flex:1;height:100%;gap:0}
     .pane[hidden]{display:none}
     .embed-frame{width:100%;height:100%;border:0;background:#fff;flex:1}
-    .card{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
-    .card h3{margin:0;font-size:14px;color:#2c4f85}
-    .notice{margin:0;font-size:12px;line-height:1.5;color:#35516c;background:#edf4fc;border:1px solid #c7d9ec;border-radius:6px;padding:8px 10px}
+    .card{background:#fff;border:1px solid var(--s30-border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+    .card h3{margin:0;font-size:14px;color:var(--s30-primary)}
+    .notice{margin:0;font-size:12px;line-height:1.5;color:var(--s30-text);background:var(--s30-soft);border:1px solid var(--s30-border);border-radius:6px;padding:8px 10px}
     .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .tpl-layout{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start}
     @media(max-width:680px){.grid2,.tpl-layout{grid-template-columns:1fr}}
     .field{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
-    .field label{font-weight:600;color:#244476}
-    .check-row{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#244476;cursor:pointer}
-    input[type="text"],input[type="password"],input[type="number"],select,textarea{width:100%;padding:7px 9px;border:1px solid #bfd2e6;border-radius:6px;font:inherit;font-size:13px;background:#fff;color:#14283b}
+    .field label{font-weight:600;color:var(--s30-text)}
+    .check-row{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--s30-text);cursor:pointer}
+    input[type="text"],input[type="password"],input[type="number"],select,textarea{width:100%;padding:7px 9px;border:1px solid var(--s30-border-strong);border-radius:6px;font:inherit;font-size:13px;background:#fff;color:#14283b}
     textarea{min-height:84px;resize:vertical}
     #tplList{min-height:290px}
     .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-    button.primary{border:1px solid #2c4f85;border-radius:5px;padding:7px 13px;background:#2c4f85;color:#fff;font:600 13px/1.2 inherit;cursor:pointer}
-    button.primary:hover{background:#223f6b}
-    button.secondary,label.file-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid #c5d7ea;border-radius:5px;padding:7px 12px;background:#fff;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
-    button.secondary:hover,label.file-btn:hover{background:#edf4fc;border-color:#2c4f85}
+    button.primary{border:1px solid var(--s30-primary);border-radius:5px;padding:7px 13px;background:var(--s30-primary);color:var(--s30-on-primary);font:600 13px/1.2 inherit;cursor:pointer}
+    button.primary:hover{background:var(--s30-primary-hover)}
+    button.secondary,label.file-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--s30-border);border-radius:5px;padding:7px 12px;background:#fff;color:var(--s30-primary);font:600 13px/1.2 inherit;cursor:pointer}
+    button.secondary:hover,label.file-btn:hover{background:var(--s30-soft);border-color:var(--s30-primary)}
     button[hidden]{display:none}
     button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
-    .status{margin:0;font-size:12.5px;color:#244476;min-height:18px;white-space:pre-wrap}
+    .status{margin:0;font-size:12.5px;color:var(--s30-text);min-height:18px;white-space:pre-wrap}
     .status.ok{background:#ecfdf5;border:1px solid #86efac;color:#065f46;padding:7px 10px;border-radius:6px;font-weight:600}
     .status.err{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:7px 10px;border-radius:6px;font-weight:600}
-    details.advanced{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:10px 14px}
-    details.advanced > summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#2c4f85;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none}
+    details.advanced{background:#fff;border:1px solid var(--s30-border);border-radius:8px;padding:10px 14px}
+    details.advanced > summary{cursor:pointer;font-size:13.5px;font-weight:700;color:var(--s30-primary);list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none}
     details.advanced > summary::-webkit-details-marker{display:none}
     details.advanced > summary::after{content:'展開 ▾';font-size:12px;font-weight:600;color:#5a7490}
     details.advanced[open] > summary::after{content:'收合 ▴'}
@@ -154,7 +155,10 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
         <section class="pane" data-pane="general" hidden>
           <div class="card">
             <h3>基本設定</h3>
-            <div class="field"><label for="mRole">您的職務（系統會自動推薦適合該職務的簽辦範本）</label><select id="mRole"></select></div>
+            <div class="grid2">
+              <div class="field"><label for="mRole">您的職務（自動推薦適合範本與主管核稿模式）</label><select id="mRole"></select></div>
+              <div class="field"><label for="mTheme">視窗主題顏色（預設自動跟隨公文系統主題色）</label><select id="mTheme"></select></div>
+            </div>
             <div class="toolbar">
               <button type="button" class="primary" id="mSaveSettings">儲存設定並套用</button>
               <button type="button" class="secondary" id="mReloadPage" hidden>重新整理此頁</button>
@@ -391,10 +395,12 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
     const aiProtocol = $('mAiProtocol').value;
     const aiEndpoint = $('mAiEndpoint').value.trim() || 'http://127.0.0.1:11434';
     const aiModel = $('mAiModel').value.trim() || 'gemma3:4b';
+    const themePreset = $('mTheme').value || 'auto';
     try {
       assertLocalEndpoint(aiEndpoint);
       await setSettings({
         role: $('mRole').value,
+        themePreset,
         autoUpdateNotice: $('mAutoUpdate').checked,
         aiEnabled,
         aiProtocol,
@@ -532,21 +538,35 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
     return;
   }
 
-  let settings, tokenRes, loadedTemplates, swStatusRes;
+  let settings, tokenRes, loadedTemplates, swStatusRes, savedDetectedHex;
   try {
-    [settings, tokenRes, loadedTemplates, swStatusRes] = await Promise.all([
+    [settings, tokenRes, loadedTemplates, swStatusRes, savedDetectedHex] = await Promise.all([
       getSettings(),
       sendRuntime({ type: 'GET_LOCAL_AI_TOKEN' }),
       loadTemplates(),
-      sendRuntime({ type: 'GET_SCHOOLWEB_BRIDGE_STATUS' })
+      sendRuntime({ type: 'GET_SCHOOLWEB_BRIDGE_STATUS' }),
+      getDetectedThemeHex()
     ]);
   } catch (e) {
     $('mAiStatus').textContent = formatError(e);
     if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
     return;
   }
+  const liveHex = detectHostThemeColor(document) || savedDetectedHex || '';
+  if (liveHex && liveHex !== savedDetectedHex) {
+    setDetectedThemeHex(liveHex).catch(() => {});
+  }
+  const applyModalTheme = preset => {
+    const pal = resolveThemePalette({ preset, detectedHex: liveHex });
+    applyPaletteVars(host, pal);
+    return pal;
+  };
   $('mRole').replaceChildren(...ROLES.map(r => new Option(r, r)));
   $('mRole').value = settings.role || '文書人員';
+  $('mTheme').replaceChildren(...Object.entries(THEME_PRESETS).map(([k, v]) => new Option(v.label, k)));
+  $('mTheme').value = THEME_PRESETS[settings.themePreset] ? settings.themePreset : 'auto';
+  applyModalTheme($('mTheme').value);
+  $('mTheme').onchange = () => applyModalTheme($('mTheme').value);
   $('mAutoUpdate').checked = settings.autoUpdateNotice !== false;
   const sw = swStatusRes?.ok ? swStatusRes.result : null;
   $('mSchoolWebStatus').textContent = sw?.registered

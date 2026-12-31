@@ -2,7 +2,8 @@ import {ROLES, loadTemplates, saveTemplates, importTemplates, exportTemplates} f
 import {assertLocalEndpoint} from '../modules/ai/provider.js';
 import {SCHOOLWEB_PERMISSION_PATTERN} from '../modules/announcement/schoolweb.js';
 import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
-import {getSettings, setSettings, getLocalAiToken, setLocalAiToken} from '../shared/storage.js';
+import {THEME_PRESETS, resolveThemePalette, applyPaletteVars, applyStoredTheme} from '../modules/theme/detect.js';
+import {getSettings, setSettings, getLocalAiToken, setLocalAiToken, getDetectedThemeHex} from '../shared/storage.js';
 
 const el = id => document.getElementById(id);
 let items = [], active = '';
@@ -42,9 +43,18 @@ async function requestSchoolWebPermission() {
 }
 
 async function init() {
-  const [s, token] = await Promise.all([getSettings(), getLocalAiToken()]);
+  const [s, token, detectedHex] = await Promise.all([getSettings(), getLocalAiToken(), getDetectedThemeHex()]);
   el('role').replaceChildren(...ROLES.map(r => new Option(r, r)));
   el('role').value = s.role;
+  if (el('themePreset')) {
+    el('themePreset').replaceChildren(...Object.entries(THEME_PRESETS).map(([k, v]) => new Option(v.label, k)));
+    el('themePreset').value = THEME_PRESETS[s.themePreset] ? s.themePreset : 'auto';
+    el('themePreset').onchange = () => {
+      const pal = resolveThemePalette({ preset: el('themePreset').value, detectedHex });
+      applyPaletteVars(document.documentElement, pal);
+    };
+  }
+  await applyStoredTheme({ getSettings, getDetectedThemeHex });
   if (el('schoolWebEnabled')) el('schoolWebEnabled').checked = !!s.schoolWebEnabled;
   if (el('autoUpdateNotice')) el('autoUpdateNotice').checked = s.autoUpdateNotice !== false;
   el('aiEnabled').checked = !!s.aiEnabled;
@@ -124,6 +134,7 @@ el('openRelease')?.addEventListener('click', () => {
 
 el('saveSettings').onclick = async () => {
   let schoolWebEnabled = !!el('schoolWebEnabled')?.checked;
+  const themePreset = el('themePreset')?.value || 'auto';
   const autoUpdateNotice = el('autoUpdateNotice') ? el('autoUpdateNotice').checked : true;
   const aiEnabled = el('aiEnabled').checked;
   const aiProtocol = el('aiProtocol').value;
@@ -143,12 +154,12 @@ el('saveSettings').onclick = async () => {
       if (!granted) {
         el('aiStatus').textContent = '未授權本機端點連線權限，本機 AI 維持關閉。';
         el('aiEnabled').checked = false;
-        await setSettings({ role: el('role').value, schoolWebEnabled, autoUpdateNotice, aiEnabled: false, aiProtocol, aiEndpoint, aiModel });
+        await setSettings({ role: el('role').value, themePreset, schoolWebEnabled, autoUpdateNotice, aiEnabled: false, aiProtocol, aiEndpoint, aiModel });
         await chrome.runtime.sendMessage({ type: 'SYNC_SCHOOLWEB_BRIDGE', enabled: schoolWebEnabled }).catch(() => {});
         return;
       }
     }
-    await setSettings({ role: el('role').value, schoolWebEnabled, autoUpdateNotice, aiEnabled, aiProtocol, aiEndpoint, aiModel });
+    await setSettings({ role: el('role').value, themePreset, schoolWebEnabled, autoUpdateNotice, aiEnabled, aiProtocol, aiEndpoint, aiModel });
     await chrome.runtime.sendMessage({ type: 'SYNC_SCHOOLWEB_BRIDGE', enabled: schoolWebEnabled }).catch(() => {});
     await setLocalAiToken(el('aiToken').value);
     el('aiStatus').textContent = aiEnabled ? `設定已儲存（已啟用本機 AI：${aiEndpoint}）。` : '設定已儲存（AI 維持關閉）。';

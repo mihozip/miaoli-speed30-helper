@@ -1,6 +1,6 @@
 import {
   LOG_KEY, CACHE_KEY, CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY,
-  SCHOOLWEB_DRAFT_KEY, UPDATE_STATE_KEY, LOCAL_AI_TOKEN_KEY, SETTINGS_KEY, TEMPLATE_KEY
+  SCHOOLWEB_DRAFT_KEY, UPDATE_STATE_KEY, DETECTED_THEME_KEY, LOCAL_AI_TOKEN_KEY, SETTINGS_KEY, TEMPLATE_KEY
 } from './constants.js';
 import {dateKey, periodOf, isWeekday} from './utils.js';
 
@@ -9,6 +9,7 @@ const PENDING_DRAFT_TTL_MS = 30 * 60 * 1000;
 export const DEFAULT_SETTINGS = {
   role: '文書人員',
   panelSide: 'center',
+  themePreset: 'auto',
   schoolWebEnabled: false,
   autoUpdateNotice: true,
   aiEnabled: false,
@@ -96,9 +97,19 @@ export async function setUpdateState(patch) {
   await chrome.storage.local.set({ [UPDATE_STATE_KEY]: next });
   return next;
 }
+export async function getDetectedThemeHex() {
+  const o = await chrome.storage.local.get(DETECTED_THEME_KEY);
+  return String(o[DETECTED_THEME_KEY] || '');
+}
+export async function setDetectedThemeHex(hex) {
+  const cleaned = /^#[0-9a-f]{6}$/i.test(String(hex || '').trim()) ? String(hex).trim().toLowerCase() : '';
+  if (!cleaned) await chrome.storage.local.remove(DETECTED_THEME_KEY);
+  else await chrome.storage.local.set({ [DETECTED_THEME_KEY]: cleaned });
+}
 export async function setSettings(value) {
   const current = await getSettings();
   const next = { ...current, ...value };
+  next.themePreset = String(next.themePreset || 'auto').trim() || 'auto';
   next.schoolWebEnabled = !!next.schoolWebEnabled;
   next.autoUpdateNotice = next.autoUpdateNotice !== false;
   next.aiEnabled = !!next.aiEnabled;

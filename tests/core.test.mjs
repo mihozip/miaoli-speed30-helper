@@ -16,6 +16,9 @@ import {
 import {
   compareVersions, isAllowedReleaseUrl, parseReleasePayload, checkLatestRelease
 } from '../speed30-helper/modules/update/checker.js';
+import {
+  parseCssColor, isUsableThemeColor, buildThemePalette, resolveThemePalette
+} from '../speed30-helper/modules/theme/detect.js';
 import {assertLocalEndpoint, redactWithReport, resolveAiMode, extractDraftOptions, buildPromptPayload, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
 import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
@@ -77,7 +80,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.3.1');
+  assert.equal(m.version, '1.3.2');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(Object.keys(m.icons).sort(), ['128', '16', '32', '48']);
   for (const rel of Object.values(m.icons)) {
@@ -292,6 +295,25 @@ test('版本更新檢查：語意化版本比較、官方網址白名單與模�
   assert.equal(failed.ok, false);
   assert.match(failed.error, /無法連線/);
   assert.equal(isAllowedReleaseUrl(failed.releaseUrl), true);
+});
+
+test('動態主題配色：過濾灰白背景、自動跟隨原站主色與手動色票切換', () => {
+  assert.equal(isUsableThemeColor(parseCssColor('#ffffff')), false);
+  assert.equal(isUsableThemeColor(parseCssColor('rgb(240, 240, 240)')), false);
+  assert.equal(isUsableThemeColor(parseCssColor('rgba(0, 0, 0, 0)')), false);
+  assert.equal(isUsableThemeColor(parseCssColor('#2a6f4e')), true);
+
+  const detected = resolveThemePalette({ preset: 'auto', detectedHex: '#2a6f4e' });
+  assert.equal(detected.source, 'detected');
+  assert.equal(detected.primary, '#2a6f4e');
+  assert.equal(detected.onPrimary, '#ffffff');
+
+  const manual = resolveThemePalette({ preset: 'purple', detectedHex: '#2a6f4e' });
+  assert.equal(manual.source, 'purple');
+  assert.equal(manual.primary, '#63479a');
+
+  const fallback = buildThemePalette('#2c4f85');
+  assert.equal(fallback.primary, '#2c4f85');
 });
 
 test('登入失效及數量解析', () => {

@@ -1,4 +1,4 @@
-# SPEED30 公文小助手｜苗栗縣學校版（v1.3.1）
+# SPEED30 公文小助手｜苗栗縣學校版（v1.3.2）
 
 > 開發者：**苗栗縣永貞國小彭智標開發**
 
@@ -23,7 +23,7 @@
    - **日後更新（免下載 ZIP、免解壓、免覆蓋）**：看到有新版本通知時，直接 **點兩下桌面的「更新苗栗公文小助手」**（3 秒自動更新完成）→ 到瀏覽器擴充功能頁點一下 **「重新載入（↻）」** → 公文頁按 `F5` 即完成，原本的職務、自訂範本與設定全數保留！
 
 ### 方式二：手動下載安裝包（免用 Git）
-1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.3.1.zip`**。
+1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.3.2.zip`**。
 2. 將 ZIP 解壓縮到電腦中固定的資料夾（例如 `D:\speed30-helper-miaoli`，**之後請勿刪除或移動該資料夾**）。
 3. 開啟瀏覽器擴充功能管理頁：
    - **Chrome**：網址列輸入 `chrome://extensions/`

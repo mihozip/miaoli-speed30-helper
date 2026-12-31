@@ -7,7 +7,8 @@ import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
 import {loadTemplates, saveTemplates, recommendTemplates, isSupervisorRole} from '../modules/templates/templates.js';
 import {attachmentNames as rename} from '../modules/attachments/naming.js';
 import {AI_TASKS, buildPromptPayload, extractDraftOptions} from '../modules/ai/provider.js';
-import {getSettings} from '../shared/storage.js';
+import {detectHostThemeColor, resolveThemePalette, applyPaletteVars} from '../modules/theme/detect.js';
+import {getSettings, getDetectedThemeHex, setDetectedThemeHex} from '../shared/storage.js';
 import {deadlineStatus} from '../shared/utils.js';
 
 const BAR_ID = 'speed30-inline-bar';
@@ -154,6 +155,25 @@ function findInlineAnchor(isEditor) {
   return fallback ? { anchor: fallback, position: 'before', dock: 'top' } : null;
 }
 
+let lastThemeApplied = '';
+
+async function syncInlineTheme(host) {
+  if (!host) return;
+  try {
+    const [settings, savedHex] = await Promise.all([getSettings(), getDetectedThemeHex()]);
+    const liveHex = detectHostThemeColor(document) || savedHex || '';
+    if (liveHex && liveHex !== savedHex) {
+      setDetectedThemeHex(liveHex).catch(() => {});
+    }
+    const palette = resolveThemePalette({ preset: settings.themePreset || 'auto', detectedHex: liveHex });
+    const sig = `${palette.primary}|${settings.themePreset || 'auto'}`;
+    if (sig !== lastThemeApplied) {
+      lastThemeApplied = sig;
+      applyPaletteVars(host, palette);
+    }
+  } catch {}
+}
+
 function createBarHost(mode, dock = 'top') {
   const host = document.createElement('div');
   host.id = BAR_ID;
@@ -164,31 +184,31 @@ function createBarHost(mode, dock = 'top') {
     : 'display:block;width:100%;margin:6px 0;box-sizing:border-box';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-    :host{display:block;font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
+    :host{--s30-primary:#2c4f85;--s30-primary-hover:#223f6b;--s30-soft:#edf4fc;--s30-soft2:#e3eef9;--s30-border:#cddceb;--s30-border-strong:#bfd2e6;--s30-text:#244476;--s30-on-primary:#ffffff;display:block;font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
     *{box-sizing:border-box}
-    .wrap{background:#ffffff;border:1px solid #d4e2f0;border-radius:6px;box-shadow:0 1px 2px rgba(44,79,133,.06);overflow:hidden}
-    :host([data-dock="aside"]) .wrap{background:#f8fafd;border-color:#d8e3ef;border-radius:4px;box-shadow:none}
+    .wrap{background:#ffffff;border:1px solid var(--s30-border);border-radius:6px;box-shadow:0 1px 2px rgba(44,79,133,.06);overflow:hidden}
+    :host([data-dock="aside"]) .wrap{background:#f8fafd;border-color:var(--s30-border);border-radius:4px;box-shadow:none}
     .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px}
     :host([data-dock="aside"]) .bar{gap:5px;padding:6px 8px}
-    .tag-title{font-size:12px;font-weight:700;color:#2c4f85;padding:3px 8px;background:#edf4fc;border-radius:999px;white-space:nowrap}
-    .btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;border:1px solid #cddceb;background:#fff;color:#2c4f85;font:600 12.5px/1.3 inherit;cursor:pointer;white-space:nowrap}
+    .tag-title{font-size:12px;font-weight:700;color:var(--s30-primary);padding:3px 8px;background:var(--s30-soft);border-radius:999px;white-space:nowrap}
+    .btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;border:1px solid var(--s30-border);background:#fff;color:var(--s30-primary);font:600 12.5px/1.3 inherit;cursor:pointer;white-space:nowrap}
     :host([data-dock="aside"]) .btn{padding:3px 8px;font-size:12px}
-    .btn:hover{background:#edf4fc;border-color:#2c4f85}
-    .btn.primary{background:#2c4f85;border-color:#2c4f85;color:#fff}
-    .btn.primary:hover{background:#223f6b}
-    .btn.rec{background:#eef5ff;border-color:#2c4f85;color:#1e3a6d}
+    .btn:hover{background:var(--s30-soft);border-color:var(--s30-primary)}
+    .btn.primary{background:var(--s30-primary);border-color:var(--s30-primary);color:var(--s30-on-primary)}
+    .btn.primary:hover{background:var(--s30-primary-hover)}
+    .btn.rec{background:var(--s30-soft);border-color:var(--s30-primary);color:var(--s30-text)}
     .btn.warn{background:#fff8eb;border-color:#e5a93c;color:#7a4b00}
     .btn[hidden]{display:none}
     .btn:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
-    .sep{width:1px;height:18px;background:#d4e2f0;margin:0 2px}
-    .count{background:#1885e6;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700}
+    .sep{width:1px;height:18px;background:var(--s30-border);margin:0 2px}
+    .count{background:var(--s30-primary);color:var(--s30-on-primary);border-radius:999px;padding:0 6px;font-size:11px;font-weight:700}
     .count.urgent{background:#dc2626}
     .spacer{flex:1}
-    .hint{font-size:12px;color:#4a6785;white-space:nowrap}
+    .hint{font-size:12px;color:var(--s30-text);opacity:.82;white-space:nowrap}
     .status-pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:#f3f4f6;color:#4b5563;white-space:nowrap}
     .status-pill.warn{background:#fef3c7;color:#92400e}
-    select{padding:3px 7px;border:1px solid #bfd2e6;border-radius:4px;font:inherit;font-size:12px;color:#244476;background:#fff}
-    #confirmStrip{padding:8px 12px;background:#f4f8fd;border-top:1px solid #d4e2f0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px}
+    select{padding:3px 7px;border:1px solid var(--s30-border-strong);border-radius:4px;font:inherit;font-size:12px;color:var(--s30-text);background:#fff}
+    #confirmStrip{padding:8px 12px;background:var(--s30-soft);border-top:1px solid var(--s30-border);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px}
     #confirmStrip.has-existing{background:#fffbeb;border-top-color:#f6d379}
     #confirmStrip.done{background:#f0fdf4;border-top-color:#bbf7d0}
     #confirmStrip[hidden]{display:none}
@@ -197,7 +217,7 @@ function createBarHost(mode, dock = 'top') {
     #updateBanner .u-text{flex:1;min-width:200px;font-weight:600}
     .strip-text{flex:1;min-width:220px;line-height:1.45;white-space:pre-wrap;color:#14283b}
     .strip-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-    #subPanel{padding:10px 12px;background:#f8fbff;border-top:1px solid #d4e2f0;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+    #subPanel{padding:10px 12px;background:#f8fbff;border-top:1px solid var(--s30-border);display:flex;flex-direction:column;gap:8px;font-size:12.5px}
     #subPanel[hidden]{display:none}
     .tpl-grid{display:flex;flex-wrap:wrap;gap:6px}
     .meta{margin:0;color:#3b576d;line-height:1.5;white-space:pre-wrap}
@@ -887,6 +907,7 @@ export function syncInlineUI() {
     decorateListRows(docs);
     renderListBar(host, docs);
   }
+  syncInlineTheme(host).catch(() => {});
   return true;
 }
 
@@ -897,5 +918,6 @@ export function unmountInlineUI() {
   document.querySelectorAll('.speed30-due-badge,.speed30-row-secret').forEach(el => el.remove());
   document.getElementById(ROW_STYLE_ID)?.remove();
   lastEditorSignature = '';
+  lastThemeApplied = '';
   openSubPanelKind = '';
 }
