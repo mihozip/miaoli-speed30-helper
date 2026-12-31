@@ -144,6 +144,36 @@ function readDocNetFields(doc) {
   return result.subject || result.agency || result.number || result.restricted ? { ...result, source: 'docnet' } : null;
 }
 
+function readSlideDetail(doc) {
+  const panels = [...doc.querySelectorAll('#detailView:not([hidden]), .page-slide:not([hidden]), .slide-panel:not([hidden]), .k-window-content:not([hidden])')]
+    .filter(el => isVisible(el) && !el.closest('#speed30-helper-host'));
+  if (!panels.length) return null;
+  const panel = panels[0];
+  const rawAll = text(panel.innerText ?? panel.textContent);
+  if (RESTRICTED_RE.test(plain(rawAll))) {
+    return { subject: '', agency: '', number: '', issuedDate: '', deadline: '', body: '', restricted: true, source: 'detail-panel' };
+  }
+  const titleEl = panel.querySelector('#detailTitle, .document-subject, [data-field="Subject"], h1, h2');
+  const summaryEl = panel.querySelector('#detailSummary, .document-body, [data-field="Content"], [data-field="Description"]');
+  let subject = text(titleEl?.textContent);
+  let agency = '';
+  let number = '';
+  let deadline = '';
+  let body = text(summaryEl?.textContent);
+  const dts = [...panel.querySelectorAll('dt')];
+  for (const dt of dts) {
+    const k = plain(dt.textContent).replace(/[：:]$/, '');
+    const v = text(dt.nextElementSibling?.textContent);
+    if (!v || v === '—') continue;
+    if (!number && /文號/.test(k)) number = v;
+    if (!agency && /機關|單位/.test(k)) agency = v;
+    if (!deadline && /期限|限辦/.test(k)) deadline = v;
+    if (!subject && /主旨/.test(k)) subject = v;
+  }
+  if (!subject && !body && !number) return null;
+  return { subject, agency, number, issuedDate: '', deadline, body, restricted: false, source: 'detail-panel' };
+}
+
 export function currentDocument(root = document) {
   const titleMeta = readDesktopTitle(root);
   const readOnly = !!root.body?.matches?.('.editor-read-doc:not(.editor-normal)');
@@ -191,6 +221,19 @@ export function currentDocument(root = document) {
         deadline: merged.deadline || dn.deadline,
         body: merged.body || dn.body,
         source: merged.source === 'generic' ? dn.source : merged.source
+      };
+    }
+    const slide = readSlideDetail(doc);
+    if (slide) {
+      if (slide.restricted) return { ...merged, subject: '', agency: '', body: '', restricted: true, source: slide.source };
+      merged = {
+        ...merged,
+        subject: merged.subject || slide.subject,
+        agency: merged.agency || slide.agency,
+        number: merged.number || slide.number,
+        deadline: merged.deadline || slide.deadline,
+        body: merged.body || slide.body,
+        source: merged.source === 'generic' ? slide.source : merged.source
       };
     }
     const sEl = first(doc, SELECTORS.subject);

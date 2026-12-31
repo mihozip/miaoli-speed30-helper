@@ -14,21 +14,21 @@ export const SELECTORS = {
     'table[data-speed30-todo]'
   ],
   subject: [
-    '[data-field="Subject"]',
+    '[data-field="Subject"]:not(th)',
     '[name="Subject"]',
     '#Subject',
     '.document-subject',
     '#detailTitle'
   ],
   agency: [
-    '[data-field="Sender"]',
+    '[data-field="Sender"]:not(th)',
     '[name="Sender"]',
     '#Sender',
-    '[data-field="SourceDepartment"]',
+    '[data-field="SourceDepartment"]:not(th)',
     '[name="SourceDepartment"]'
   ],
   number: [
-    '[data-field="DocNumber"]',
+    '[data-field="DocNumber"]:not(th)',
     '[name="DocNumber"]',
     '#DocNumber'
   ],

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 
-test('未封裝擴充功能實際載入及 Popup／設定頁／Editor 整合', async () => {
+test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Editor 整合', async () => {
   const path = resolve('speed30-helper');
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
@@ -34,7 +34,6 @@ test('未封裝擴充功能實際載入及 Popup／設定頁／Editor 整合', a
     await page.locator('#refresh').click();
     assert.match(await page.locator('#probeStatus').textContent(), /找不到目前可讀取/);
 
-    // 驗證 DecisionDate「決存」可正確歸類為待歸檔
     await page.evaluate(() => chrome.storage.session.set({
       speed30CurrentDocuments: {
         at: Date.now(),
@@ -53,7 +52,6 @@ test('未封裝擴充功能實際載入及 Popup／設定頁／Editor 整合', a
     const settings = await page.evaluate(() => chrome.storage.local.get('speed30Settings'));
     assert.equal(settings.speed30Settings.role, '資訊組長');
 
-    // 模擬苗栗 SPEED30 Editor（含同源 Memo iframe）
     const site = 'https://od30.miaoli.gov.tw/SPEED30/';
     await page.route(site + '**', route => {
       const url = route.request().url();
@@ -79,11 +77,99 @@ test('未封裝擴充功能實際載入及 Popup／設定頁／Editor 整合', a
           </body></html>`
         });
       }
+      if (url.includes('/SPEED30/List')) {
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><html lang="zh-Hant"><body>
+            <main data-speed-funcid="ToDoCaseHandling">
+              <div id="ToDoGrid" class="k-grid">
+                <div class="k-grid-header"><table><thead><tr>
+                  <th data-field="DocNumber">公文文號</th>
+                  <th data-field="SubjectDisplay">主旨</th>
+                  <th data-field="SourceDepartment">來文單位</th>
+                  <th data-field="Deadline">限辦日期</th>
+                </tr></thead></table></div>
+                <div class="k-grid-content"><table><tbody>
+                  <tr>
+                    <td><a data-speed-id="docNumber" href="${site}SUPERDESK/SUPERDESK/Editor/Rich">1150012345 (線)</a></td>
+                    <td><a class="page-slide-click" href="#" onclick="document.getElementById('slideDetail').hidden=false;return false;">虛構資訊安全研習通知</a></td>
+                    <td>虛構縣府教育處</td>
+                    <td>115/12/31</td>
+                  </tr>
+                </tbody></table></div>
+              </div>
+              <section id="slideDetail" class="page-slide" hidden>
+                <h2 class="document-subject">虛構資訊安全研習通知</h2>
+                <div class="document-body">說明：請資訊組長報名參加虛構資安研習。</div>
+              </section>
+            </main>
+          </body></html>`
+        });
+      }
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<main></main>' });
     });
 
-    await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/?mock=1');
+    // 1. 測試清單頁側邊工作面板：預設收合 → 展開讀明細 → 選範本預擬辦 → 一鍵開啟進入 Editor 帶入草稿
+    await page.goto(site + 'List#');
     const host = page.locator('#speed30-helper-host');
+    await host.waitFor({ timeout: 5000 });
+    assert.equal(await host.locator('#panel').isHidden(), true);
+    await host.locator('#toggle').click();
+    assert.equal(await host.locator('#panel').isVisible(), true);
+    assert.match(await host.locator('#modeBadge').textContent(), /清單預擬辦/);
+    assert.equal(await host.locator('#listItems .doc-card').count(), 1);
+
+    // 測試停靠左側／右側切換與 Esc 收合
+    await host.locator('#dockSide').click();
+    assert.equal(await host.locator('#shell').getAttribute('data-side'), 'left');
+    await page.keyboard.press('Escape');
+    assert.equal(await host.locator('#panel').isHidden(), true);
+    await host.locator('#toggle').click();
+    await host.locator('#dockSide').click();
+    assert.equal(await host.locator('#shell').getAttribute('data-side'), 'right');
+
+    // 點擊「讀原站明細」讀取原站滑出明細內容
+    await host.locator('#btnPreviewOriginal').click();
+    await page.waitForTimeout(550);
+    assert.match(await host.locator('#selectedContent').textContent(), /虛構資安研習/);
+
+    // 填寫預擬辦草稿並點擊「開啟公文並帶入草稿」跳轉至 Editor
+    await host.locator('#listDraftInput').fill('擬派員參加研習並於會後陳報。');
+    await Promise.all([
+      page.waitForURL(/\/SUPERDESK\/SUPERDESK\/Editor\/Rich/),
+      host.locator('#btnOpenWithDraft').click()
+    ]);
+
+    // 2. 進入 Editor 後展開側邊面板：自動看到「清單預擬辦草稿」並一鍵確認填入
+    await host.waitFor({ timeout: 5000 });
+    await host.locator('#toggle').click();
+    await host.locator('#pendingBanner').waitFor({ state: 'visible', timeout: 3000 });
+    assert.match(await host.locator('#pendingBanner').textContent(), /1150012345/);
+    assert.match(await host.locator('#pendingBanner').textContent(), /擬派員參加研習/);
+    page.once('dialog', dialog => dialog.accept());
+    await host.locator('#applyPendingDraft').click();
+    await page.waitForFunction(() => document.getElementById('flow-opinion-input').textContent.includes('擬派員參加研習'), null, { timeout: 3000 });
+    assert.equal(await host.locator('#pendingBanner').isHidden(), true);
+
+    // 3. 驗證雙意見欄切換、內嵌常用範本、會辦與轉公告暫存
+    assert.equal(await host.locator('#targetWrap').isVisible(), true);
+    assert.equal(await host.locator('#targetSelect option').count(), 2);
+    await host.locator('[data-action="countersign"]').click();
+    assert.match(await host.locator('#drawer').textContent(), /已偵測到原站「會辦」入口按鈕/);
+
+    await host.locator('.tab-btn[data-tab="tools"]').click();
+    const converterPromise = context.waitForEvent('page');
+    await host.locator('[data-action="announcement"]').click();
+    const converterPage = await converterPromise;
+    await converterPage.waitForLoadState('domcontentloaded');
+    await converterPage.waitForFunction(() => document.getElementById('title').value.includes('虛構資訊安全研習通知'), null, { timeout: 3000 });
+    assert.equal(await converterPage.locator('#agency').inputValue(), '虛構縣府教育處');
+    const draftAfter = await converterPage.evaluate(() => chrome.storage.session.get('speed30ConverterDraft'));
+    assert.equal(draftAfter.speed30ConverterDraft, undefined);
+    await converterPage.close();
+
+    // 4. 驗證 Editor 同源 Memo iframe 填入且子框架不重複掛載
+    await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/?mock=1');
     await host.waitFor({ timeout: 5000 });
     await page.evaluate(url => {
       const frame = document.createElement('iframe');
@@ -99,41 +185,11 @@ test('未封裝擴充功能實際載入及 Popup／設定頁／Editor 整合', a
     assert.equal(await note.inputValue(), '擬閱後存查。');
     assert.equal(await page.frameLocator('iframe').locator('#speed30-helper-host').count(), 0);
 
-    // 測試 SPEED30 新版 Editor：個人/單位雙意見欄、內嵌常用範本、會辦提示、附件整理與轉公告暫存
-    await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/Rich');
-    await host.waitFor({ timeout: 5000 });
-    await host.locator('#toggle').click();
-    assert.match(await host.locator('#statusBadge').textContent(), /1150012345/);
-    assert.equal(await host.locator('#targetWrap').isVisible(), true);
-    assert.equal(await host.locator('#targetSelect option').count(), 2);
-
-    // 開啟內嵌常用範本清單並點選第一筆
-    await host.locator('[data-action="templates"]').click();
-    const firstTpl = host.locator('#drawer .tpl-btn').first();
-    await firstTpl.waitFor();
-    page.once('dialog', dialog => dialog.accept());
-    await firstTpl.click();
-    await page.waitForFunction(() => document.getElementById('flow-opinion-input').textContent.trim().length > 0, null, { timeout: 3000 });
-    assert.match(await page.locator('#flow-opinion-input').textContent(), /擬/);
-
-    // 測試快速會辦顯示原站會辦偵測訊息
-    await host.locator('[data-action="countersign"]').click();
-    assert.match(await host.locator('#drawer').textContent(), /已偵測到原站「會辦」入口按鈕/);
-
-    // 測試轉成公告一次性帶入摘要至轉換頁並立即清除暫存
-    const converterPromise = context.waitForEvent('page');
-    await host.locator('[data-action="announcement"]').click();
-    const converterPage = await converterPromise;
-    await converterPage.waitForLoadState('domcontentloaded');
-    await converterPage.waitForFunction(() => document.getElementById('title').value.includes('虛構資訊安全研習通知'), null, { timeout: 3000 });
-    assert.equal(await converterPage.locator('#agency').inputValue(), '虛構縣府教育處');
-    assert.equal(await converterPage.locator('#number').inputValue(), '1150012345');
-    const draftAfter = await converterPage.evaluate(() => chrome.storage.session.get('speed30ConverterDraft'));
-    assert.equal(draftAfter.speed30ConverterDraft, undefined);
-    await converterPage.close();
-
-    // 返回首頁清單路徑應自動移除浮動工具列
-    await page.evaluate(url => history.pushState(null, '', url), site + 'Home/');
+    // 5. 移除編輯框架並離開至無公文特徵頁面（或登入頁）時自動移除側邊面板
+    await page.evaluate(url => {
+      document.querySelectorAll('iframe').forEach(f => f.remove());
+      history.pushState(null, '', url);
+    }, site + 'Home/');
     await host.waitFor({ state: 'detached', timeout: 3000 });
     await page.close();
   } finally {

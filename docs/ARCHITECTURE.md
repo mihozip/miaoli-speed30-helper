@@ -19,3 +19,8 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 - `document.js` 支援 SPEED30 `.ContentEditor`、`.desktop-title`（含密件與已決行偵測）、DocNet 框架及 `.doc-sub-list`／附件 Grid／DocNet 附件讀取。
 - `editor.js` 支援優先序與多候選意見欄（`#flow-opinion-input`、`#txtMemo`、`.comment-content .active textarea`、`#input_elem`、`#unit-opinion-input`），寫入前檢查欄位與頂層頁面的已決行／唯讀／遮罩狀態，不執行存檔或送出。
 - 新增 `diagnostics.js` 提供遞迴框架去識別化結構診斷；Editor 轉公告／行事曆改由 `chrome.storage.session` 一次性暫存基本摘要並於轉換頁讀取後立即清除，登出同步清理。
+
+## v1.0.4
+
+- `content/toolbar.js` 改建為可收合之側邊抽屜工作面板（`top: 56px` 避開原站頂部列、支援左右側停靠與 `Esc` 收合），於清單頁與 Editor 頁依頁面狀態自動切換「清單預擬辦」與「簽辦輔助」分頁。
+- 新增 `speed30PendingOpinionDraft`（僅存 `chrome.storage.session`、30 分鐘過期、登出清除），支援從清單頁預選擬辦草稿並於開啟 Editor 後人工核對確認填入；原站明細讀取僅採可見 DOM（`readSlideDetail`），不存取未驗證後端 API，並排除 Kendo 表頭 `<th>` 誤判。

@@ -80,10 +80,13 @@ test('離線模擬站與擴充功能整合', async () => {
     await page.goto(`http://127.0.0.1:${port}/simulator/SPEED30/`);
     await page.addScriptTag({ url: `http://127.0.0.1:${port}/speed30-helper/content/bootstrap.js` });
     await page.waitForFunction(() => window.__listeners.length);
-    assert.equal(await page.locator('#speed30-helper-host').count(), 0);
+    // 清單頁掛載單一可收合側邊面板且預設收合不遮擋清單
+    await page.locator('#speed30-helper-host').waitFor({ timeout: 4000 });
+    assert.equal(await page.locator('#speed30-helper-host').count(), 1);
+    assert.equal(await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.getElementById('panel').hidden), true);
     await page.locator('#nextPage').click();
     await page.waitForTimeout(400);
-    assert.equal(await page.locator('#speed30-helper-host').count(), 0);
+    assert.equal(await page.locator('#speed30-helper-host').count(), 1);
     assert((await page.evaluate(() => window.__messages.filter(x => x.type === 'SPEED30_DOCUMENTS').length)) >= 2);
     const diagnostic = await page.evaluate(() => new Promise(resolve => window.__listeners[0]({ type: 'SPEED30_DIAGNOSTICS' }, null, resolve)));
     assert.equal(diagnostic.grid.found, true);
@@ -95,10 +98,11 @@ test('離線模擬站與擴充功能整合', async () => {
     assert.equal(opened.ok, true);
 
     await page.evaluate(() => history.pushState(null, '', '/SPEED30/SUPERDESK/SUPERDESK/Editor?mock=1'));
-    await page.locator('#speed30-helper-host').waitFor({ timeout: 4000 });
+    await page.waitForTimeout(300);
     assert.equal(await page.locator('#speed30-helper-host').count(), 1);
     await page.locator('#noteEditor').fill('原有擬辦');
     await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.getElementById('toggle').click());
+    await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.querySelector('.tab-btn[data-tab="sign"]').click());
     page.once('dialog', d => d.dismiss());
     await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.querySelector('[data-action="quick"]').click());
     await page.waitForTimeout(200);

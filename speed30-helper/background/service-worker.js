@@ -1,6 +1,9 @@
 import {ensureAlarms, notifyIfMissed} from './scheduler.js';
 import {backgroundTodoProbe} from './probe.js';
-import {recordCheck, todayStatus, setDocuments, getDocuments, setConverterDraft, clearDocuments} from '../shared/storage.js';
+import {
+  recordCheck, todayStatus, setDocuments, getDocuments,
+  setConverterDraft, setPendingOpinionDraft, getPendingOpinionDraft, clearPendingOpinionDraft, clearDocuments
+} from '../shared/storage.js';
 import {BASE} from '../shared/constants.js';
 
 chrome.runtime.onInstalled.addListener(ensureAlarms);
@@ -33,6 +36,18 @@ function sanitizeDraft(raw) {
   return Object.values(draft).some(v => (Array.isArray(v) ? v.length : v)) ? draft : null;
 }
 
+function sanitizePendingOpinion(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const content = String(raw.content || '').trim().slice(0, 4000);
+  if (!content) return null;
+  return {
+    id: String(raw.id || '').trim().slice(0, 100),
+    number: String(raw.number || '').trim().slice(0, 80),
+    subject: String(raw.subject || '').trim().slice(0, 300),
+    content
+  };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   (async () => {
     switch (msg?.type) {
@@ -48,6 +63,20 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         return { ok: true };
       case 'GET_DOCUMENTS':
         return { ok: true, result: await getDocuments() };
+      case 'SET_PENDING_OPINION_DRAFT': {
+        if (!sender.tab?.url?.startsWith(`${BASE}/SPEED30/`)) throw Error('來源不符');
+        const pending = sanitizePendingOpinion(msg.draft);
+        if (!pending) return { ok: false, error: '草稿內容不可空白' };
+        await setPendingOpinionDraft(pending);
+        return { ok: true };
+      }
+      case 'GET_PENDING_OPINION_DRAFT': {
+        if (!sender.tab?.url?.startsWith(`${BASE}/SPEED30/`)) return { ok: false, result: null };
+        return { ok: true, result: await getPendingOpinionDraft() };
+      }
+      case 'CLEAR_PENDING_OPINION_DRAFT':
+        await clearPendingOpinionDraft();
+        return { ok: true };
       case 'REFRESH_DOCUMENTS': {
         const tabs = (await chrome.tabs.query({ url: `${BASE}/SPEED30/*` })).sort((a, b) => Number(b.active) - Number(a.active));
         for (const tab of tabs) {

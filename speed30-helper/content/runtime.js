@@ -6,6 +6,10 @@ import {mountToolbar, refreshToolbarStatus} from './toolbar.js';
 
 let lastState = '', lastSignature = '', timer = null;
 
+function shouldMountDrawer(state) {
+  return window === top && (isEditorPage() || state === 'list' || state === 'document' || state === 'authenticated');
+}
+
 function update() {
   const state = pageState();
   if (state === 'logged-out') {
@@ -26,7 +30,7 @@ function update() {
       chrome.runtime.sendMessage({ type: 'SPEED30_DOCUMENTS', items: docs }).catch(() => {});
     }
   }
-  if (window === top && isEditorPage()) {
+  if (shouldMountDrawer(state)) {
     mountToolbar();
     refreshToolbarStatus();
   } else {
@@ -43,6 +47,7 @@ const observer = new MutationObserver(schedule);
 observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
 window.navigation?.addEventListener('currententrychange', schedule);
 window.addEventListener('popstate', schedule);
+window.addEventListener('hashchange', schedule);
 update();
 
 chrome.runtime.onMessage.addListener((msg, _sender, respond) => {

@@ -21,6 +21,15 @@ export function openDocument(row) {
   return true;
 }
 
+export function previewDocument(row) {
+  if (!row) return false;
+  const slideLink = row.querySelector('a.page-slide-click')
+    || row.querySelector('a[data-speed-id="subject"]');
+  if (!slideLink) return false;
+  slideLink.click();
+  return true;
+}
+
 export function inspectCountersign(root = document) {
   let hasEntry = false;
   let hasForm = false;
