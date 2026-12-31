@@ -11,7 +11,22 @@ function shouldMountUI(state) {
   return window === top && (isEditorPage() || state === 'list' || state === 'document' || state === 'authenticated');
 }
 
+function isExtensionInvalidated() {
+  if (!globalThis.chrome?.runtime) return false;
+  try {
+    if (typeof chrome.runtime.getURL === 'function') chrome.runtime.getURL('');
+    return typeof chrome.runtime.getManifest === 'function' && !chrome.runtime.id;
+  } catch {
+    return true;
+  }
+}
+
 function update() {
+  if (isExtensionInvalidated()) {
+    observer.disconnect();
+    unmountInlineUI();
+    return;
+  }
   const state = pageState();
   if (state === 'logged-out') {
     if (lastState !== 'logged-out') chrome.runtime.sendMessage({ type: 'SPEED30_LOGOUT' }).catch(() => {});

@@ -28,9 +28,19 @@ async function copyText(value) {
 
 async function sendRuntime(msg) {
   try {
+    if (typeof chrome?.runtime?.getURL === 'function') chrome.runtime.getURL('');
+    if (typeof chrome?.runtime?.getManifest === 'function' && !chrome.runtime.id) {
+      return { ok: false, error: '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁。' };
+    }
     return await chrome.runtime.sendMessage(msg);
-  } catch {
-    return { ok: false, error: '無法連線至擴充功能背景服務' };
+  } catch (e) {
+    const invalidated = /Extension context invalidated/i.test(String(e?.message || e || ''));
+    return {
+      ok: false,
+      error: invalidated
+        ? '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁。'
+        : '無法連線至擴充功能背景服務'
+    };
   }
 }
 

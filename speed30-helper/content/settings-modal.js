@@ -5,12 +5,36 @@ import {isEditorPage, pageState} from './page-detector.js';
 import {getSettings, setSettings} from '../shared/storage.js';
 
 const MODAL_ID = 'speed30-settings-modal';
+const RELOAD_HINT = '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁後再操作。';
+
+function isContextInvalidated(err) {
+  if (/Extension context invalidated/i.test(String(err?.message || err || ''))) return true;
+  if (!globalThis.chrome?.runtime) return false;
+  try {
+    if (typeof chrome.runtime.getURL === 'function') chrome.runtime.getURL('');
+    return typeof chrome.runtime.getManifest === 'function' && !chrome.runtime.id;
+  } catch {
+    return true;
+  }
+}
+
+function formatError(err, prefix = '') {
+  if (isContextInvalidated(err)) return RELOAD_HINT;
+  const msg = String(err?.message || err || '發生未知錯誤');
+  if (/HTTP 403/i.test(msg)) {
+    return `${prefix}${msg}（若使用 Ollama，請先設定環境變數 OLLAMA_ORIGINS=chrome-extension://* 並重新啟動 Ollama）`;
+  }
+  return `${prefix}${msg}`;
+}
 
 async function sendRuntime(msg) {
+  if (isContextInvalidated()) {
+    return { ok: false, invalidated: true, error: RELOAD_HINT };
+  }
   try {
     return await chrome.runtime.sendMessage(msg);
-  } catch {
-    return { ok: false, error: '無法連線至擴充功能背景服務' };
+  } catch (e) {
+    return { ok: false, invalidated: isContextInvalidated(e), error: formatError(e) };
   }
 }
 
@@ -130,6 +154,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
             <div class="field"><label for="mRole">您的職務（系統會自動推薦適合該職務的簽辦範本）</label><select id="mRole"></select></div>
             <div class="toolbar">
               <button type="button" class="primary" id="mSaveSettings">儲存設定並套用</button>
+              <button type="button" class="secondary" id="mReloadPage" hidden>重新整理此頁</button>
             </div>
             <p class="status" id="mAiStatus" role="status"></p>
           </div>
@@ -281,8 +306,9 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   $('closeModal').onclick = closeSettingsModal;
   $('backdrop').onclick = e => { if (e.target === $('backdrop')) closeSettingsModal(); };
   $('mGoSchoolWeb').onclick = () => switchTab('converter');
+  $('mReloadPage').onclick = () => location.reload();
 
-  const manifestVer = chrome.runtime.getManifest?.().version || '';
+  const manifestVer = (() => { try { return chrome.runtime.getManifest?.().version || ''; } catch { return ''; } })();
   if (manifestVer) {
     $('mVersionTitle').textContent = `版本與更新（目前 v${manifestVer}｜苗栗縣永貞國小彭智標開發）`;
   }
@@ -358,12 +384,14 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
         aiModel
       });
       await sendRuntime({ type: 'SET_LOCAL_AI_TOKEN', token: $('mAiToken').value });
+      $('mReloadPage').hidden = true;
       $('mAiStatus').textContent = aiEnabled
         ? `設定已儲存並即時套用（本機 AI：${aiEndpoint}）。`
         : '設定已儲存並即時套用。';
       onSaved?.();
     } catch (e) {
-      $('mAiStatus').textContent = `儲存失敗：${e.message || e}`;
+      $('mAiStatus').textContent = formatError(e, '儲存失敗：');
+      if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
     }
   };
 
@@ -380,7 +408,8 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       const models = res.result?.models?.length ? `可用模型：${res.result.models.slice(0, 6).join('、')}` : '端點回應正常';
       $('mAiStatus').textContent = `本機連線成功（${res.result.protocol}）｜${models}`;
     } catch (e) {
-      $('mAiStatus').textContent = `連線失敗：${e.message || e}`;
+      $('mAiStatus').textContent = formatError(e, '連線失敗：');
+      if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
     }
   };
 
@@ -415,17 +444,23 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       $('mTplStatus').textContent = '範本已儲存並即時生效。';
       onSaved?.();
     } catch (e) {
-      $('mTplStatus').textContent = String(e.message || e);
+      $('mTplStatus').textContent = formatError(e);
+      if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
     }
   };
   $('mDelTpl').onclick = async () => {
     if (!activeId || !confirm('確定刪除此範本？')) return;
-    items = await saveTemplates(items.filter(x => x.id !== activeId));
-    activeId = items[0]?.id || '';
-    renderTemplates();
-    showTemplate();
-    $('mTplStatus').textContent = '已刪除範本。';
-    onSaved?.();
+    try {
+      items = await saveTemplates(items.filter(x => x.id !== activeId));
+      activeId = items[0]?.id || '';
+      renderTemplates();
+      showTemplate();
+      $('mTplStatus').textContent = '已刪除範本。';
+      onSaved?.();
+    } catch (e) {
+      $('mTplStatus').textContent = formatError(e);
+      if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
+    }
   };
   $('mExportTpl').onclick = () => {
     const url = URL.createObjectURL(new Blob([exportTemplates(items)], { type: 'application/json' }));
@@ -456,12 +491,25 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   document.body.append(host);
   switchTab(tab);
 
-  const [settings, tokenRes, loadedTemplates, swStatusRes] = await Promise.all([
-    getSettings(),
-    sendRuntime({ type: 'GET_LOCAL_AI_TOKEN' }),
-    loadTemplates(),
-    sendRuntime({ type: 'GET_SCHOOLWEB_BRIDGE_STATUS' })
-  ]);
+  if (isContextInvalidated()) {
+    $('mAiStatus').textContent = RELOAD_HINT;
+    $('mReloadPage').hidden = false;
+    return;
+  }
+
+  let settings, tokenRes, loadedTemplates, swStatusRes;
+  try {
+    [settings, tokenRes, loadedTemplates, swStatusRes] = await Promise.all([
+      getSettings(),
+      sendRuntime({ type: 'GET_LOCAL_AI_TOKEN' }),
+      loadTemplates(),
+      sendRuntime({ type: 'GET_SCHOOLWEB_BRIDGE_STATUS' })
+    ]);
+  } catch (e) {
+    $('mAiStatus').textContent = formatError(e);
+    if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
+    return;
+  }
   $('mRole').replaceChildren(...ROLES.map(r => new Option(r, r)));
   $('mRole').value = settings.role || '文書人員';
   $('mAutoUpdate').checked = settings.autoUpdateNotice !== false;
