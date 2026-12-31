@@ -10,6 +10,9 @@ import {attachmentNames} from '../speed30-helper/modules/attachments/naming.js';
 import {unzipBuffer, classifyZipEntries} from '../speed30-helper/modules/attachments/zip.js';
 import {detectFileKind, extractOdfTextBlocks} from '../speed30-helper/modules/preview/viewer.js';
 import {createDraft, emailDraft} from '../speed30-helper/modules/announcement/draft.js';
+import {
+  hasChineseChar, suggestChineseFilename, validateSchoolWebFiles, normalizeSchoolWebDate, buildSchoolWebDraft
+} from '../speed30-helper/modules/announcement/schoolweb.js';
 import {assertLocalEndpoint, redactWithReport, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
 import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
@@ -71,10 +74,11 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.1.0');
+  assert.equal(m.version, '1.2.0');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(m.host_permissions, ['https://od30.miaoli.gov.tw/SPEED30/*']);
-  assert.deepEqual(m.optional_host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
+  assert.deepEqual(m.optional_host_permissions, ['http://127.0.0.1/*', 'http://localhost/*', 'https://ssin.mlc.edu.tw/*']);
+  assert(m.permissions.includes('scripting'));
   assert.equal(m.content_scripts[0].all_frames, true);
   assert(!m.permissions.includes('debugger'));
   assert(!m.permissions.includes('all_urls'));
@@ -152,6 +156,57 @@ test('HTML 安全清理、附件命名與 Email 轉寄草稿', () => {
   assert.equal(mail.subject, '【最速件】虛構填報');
   assert.deepEqual(mail.to, ['a@example.edu.tw', 'b@example.edu.tw']);
   assert.match(mail.mailtoUrl, /^mailto:a%40example\.edu\.tw,b%40example\.edu\.tw\?/);
+});
+
+test('苗栗校網公告整備、中文檔名／ODF／10MB 合規檢查與禁止自動送出', () => {
+  assert.equal(hasChineseChar('attach01.pdf'), false);
+  assert.equal(hasChineseChar('實施計畫_01.pdf'), true);
+  assert.equal(suggestChineseFilename('attach01.docx', '研習簡章'), '研習簡章_attach01.docx');
+  assert.equal(normalizeSchoolWebDate('115/12/31'), '2026-12-31');
+  assert.equal(normalizeSchoolWebDate('115年12月31日 14:00'), '2026-12-31');
+  assert.equal(normalizeSchoolWebDate('2026-12-31'), '2026-12-31');
+
+  const badFiles = validateSchoolWebFiles([
+    { name: '20260415.docx', size: 2 * 1024 * 1024 },
+    { name: '大型簡報.pptx', size: 12 * 1024 * 1024 },
+    { name: '執行檔.exe', size: 100 }
+  ]);
+  assert.equal(badFiles.ok, false);
+  assert(badFiles.missingOdf.includes('odt'));
+  assert(badFiles.missingOdf.includes('odp'));
+  assert(badFiles.errors.some(e => e.includes('不含中文字')));
+  assert(badFiles.errors.some(e => e.includes('超過校網單檔 10 MB')));
+  assert(badFiles.errors.some(e => e.includes('不受校網支援')));
+
+  const goodFiles = validateSchoolWebFiles([
+    { name: '研習報名表.docx', size: 1024 },
+    { name: '研習報名表.odt', size: 1024 },
+    { name: '活動簡章.pdf', size: 2048 }
+  ]);
+  assert.equal(goodFiles.ok, true);
+  assert.equal(goodFiles.missingOdf.length, 0);
+
+  const swDraft = buildSchoolWebDraft({
+    title: '虛構校安演練公告',
+    speed: '最速件',
+    agency: '虛構苗栗教育處',
+    number: '測字第001號',
+    body: '請各班依時程配合演練。',
+    registrationDeadline: '115/12/31',
+    links: [{ url: 'javascript:alert(1)' }, { url: 'https://example.edu.tw/form', label: '線上報名表' }],
+    attachments: [{ name: 'plan.docx', size: 100 }]
+  }, { jobName: '總務主任' });
+  assert.equal(swDraft.title, '【最速件】虛構校安演練公告');
+  assert.equal(swDraft.range, '內');
+  assert.equal(swDraft.offDate, '2026-12-31');
+  assert.equal(swDraft.links.length, 1);
+  assert.equal(swDraft.links[0].title, '線上報名表');
+  assert(!swDraft.content.includes('<'));
+  assert.equal(swDraft.compliance.ok, false);
+
+  const newsFormSrc = readFileSync('speed30-helper/adapters/miaoli-schoolweb/news-form.js', 'utf8');
+  assert(!/\.submit\(/.test(newsFormSrc));
+  assert(!/BtnAdd|確定新增/.test(newsFormSrc));
 });
 
 test('登入失效及數量解析', () => {

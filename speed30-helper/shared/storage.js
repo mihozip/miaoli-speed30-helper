@@ -1,6 +1,6 @@
 import {
   LOG_KEY, CACHE_KEY, CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY,
-  LOCAL_AI_TOKEN_KEY, SETTINGS_KEY, TEMPLATE_KEY
+  SCHOOLWEB_DRAFT_KEY, LOCAL_AI_TOKEN_KEY, SETTINGS_KEY, TEMPLATE_KEY
 } from './constants.js';
 import {dateKey, periodOf, isWeekday} from './utils.js';
 
@@ -9,6 +9,7 @@ const PENDING_DRAFT_TTL_MS = 30 * 60 * 1000;
 export const DEFAULT_SETTINGS = {
   role: '文書人員',
   panelSide: 'center',
+  schoolWebEnabled: false,
   aiEnabled: false,
   aiProtocol: 'ollama',
   aiEndpoint: 'http://127.0.0.1:11434',
@@ -52,8 +53,24 @@ export async function getPendingOpinionDraft() {
 export async function clearPendingOpinionDraft() {
   await chrome.storage.session.remove(PENDING_DRAFT_KEY);
 }
+export async function setSchoolWebDraft(draft) {
+  await chrome.storage.session.set({ [SCHOOLWEB_DRAFT_KEY]: { at: Date.now(), ...draft } });
+}
+export async function getSchoolWebDraft() {
+  const o = await chrome.storage.session.get(SCHOOLWEB_DRAFT_KEY);
+  const draft = o[SCHOOLWEB_DRAFT_KEY];
+  if (!draft) return null;
+  if (!draft.at || Date.now() - draft.at > PENDING_DRAFT_TTL_MS) {
+    await chrome.storage.session.remove(SCHOOLWEB_DRAFT_KEY);
+    return null;
+  }
+  return draft;
+}
+export async function clearSchoolWebDraft() {
+  await chrome.storage.session.remove(SCHOOLWEB_DRAFT_KEY);
+}
 export async function clearDocuments() {
-  await chrome.storage.session.remove([CACHE_KEY, 'speed30Marks', CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY]);
+  await chrome.storage.session.remove([CACHE_KEY, 'speed30Marks', CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY, SCHOOLWEB_DRAFT_KEY]);
 }
 export async function getLocalAiToken() {
   const o = await chrome.storage.session.get(LOCAL_AI_TOKEN_KEY);
@@ -71,6 +88,7 @@ export async function getSettings() {
 export async function setSettings(value) {
   const current = await getSettings();
   const next = { ...current, ...value };
+  next.schoolWebEnabled = !!next.schoolWebEnabled;
   next.aiEnabled = !!next.aiEnabled;
   next.aiProtocol = next.aiProtocol === 'openai-local' ? 'openai-local' : 'ollama';
   next.aiEndpoint = String(next.aiEndpoint || DEFAULT_SETTINGS.aiEndpoint).trim().slice(0, 200);

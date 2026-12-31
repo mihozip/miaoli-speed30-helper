@@ -1,5 +1,6 @@
 import {ROLES, loadTemplates, saveTemplates, importTemplates, exportTemplates} from '../modules/templates/templates.js';
 import {assertLocalEndpoint} from '../modules/ai/provider.js';
+import {SCHOOLWEB_PERMISSION_PATTERN} from '../modules/announcement/schoolweb.js';
 import {getSettings, setSettings, getLocalAiToken, setLocalAiToken} from '../shared/storage.js';
 
 const el = id => document.getElementById(id);
@@ -30,10 +31,20 @@ async function requestLocalPermission(endpoint) {
   }
 }
 
+async function requestSchoolWebPermission() {
+  if (!chrome.permissions?.request) return true;
+  try {
+    return await chrome.permissions.request({ origins: [SCHOOLWEB_PERMISSION_PATTERN] });
+  } catch {
+    return false;
+  }
+}
+
 async function init() {
   const [s, token] = await Promise.all([getSettings(), getLocalAiToken()]);
   el('role').replaceChildren(...ROLES.map(r => new Option(r, r)));
   el('role').value = s.role;
+  if (el('schoolWebEnabled')) el('schoolWebEnabled').checked = !!s.schoolWebEnabled;
   el('aiEnabled').checked = !!s.aiEnabled;
   if (el('aiDetails')) el('aiDetails').open = !!s.aiEnabled;
   el('aiProtocol').value = s.aiProtocol || 'ollama';
@@ -47,22 +58,32 @@ async function init() {
 }
 
 el('saveSettings').onclick = async () => {
+  let schoolWebEnabled = !!el('schoolWebEnabled')?.checked;
   const aiEnabled = el('aiEnabled').checked;
   const aiProtocol = el('aiProtocol').value;
   const aiEndpoint = el('aiEndpoint').value.trim() || 'http://127.0.0.1:11434';
   const aiModel = el('aiModel').value.trim() || 'gemma3:4b';
   try {
     assertLocalEndpoint(aiEndpoint);
+    if (schoolWebEnabled) {
+      const swGranted = await requestSchoolWebPermission();
+      if (!swGranted) {
+        schoolWebEnabled = false;
+        if (el('schoolWebEnabled')) el('schoolWebEnabled').checked = false;
+      }
+    }
     if (aiEnabled) {
       const granted = await requestLocalPermission(aiEndpoint);
       if (!granted) {
         el('aiStatus').textContent = '未授權本機端點連線權限，本機 AI 維持關閉。';
         el('aiEnabled').checked = false;
-        await setSettings({ role: el('role').value, aiEnabled: false, aiProtocol, aiEndpoint, aiModel });
+        await setSettings({ role: el('role').value, schoolWebEnabled, aiEnabled: false, aiProtocol, aiEndpoint, aiModel });
+        await chrome.runtime.sendMessage({ type: 'SYNC_SCHOOLWEB_BRIDGE', enabled: schoolWebEnabled }).catch(() => {});
         return;
       }
     }
-    await setSettings({ role: el('role').value, aiEnabled, aiProtocol, aiEndpoint, aiModel });
+    await setSettings({ role: el('role').value, schoolWebEnabled, aiEnabled, aiProtocol, aiEndpoint, aiModel });
+    await chrome.runtime.sendMessage({ type: 'SYNC_SCHOOLWEB_BRIDGE', enabled: schoolWebEnabled }).catch(() => {});
     await setLocalAiToken(el('aiToken').value);
     el('aiStatus').textContent = aiEnabled ? `設定已儲存（已啟用本機 AI：${aiEndpoint}）。` : '設定已儲存（AI 維持關閉）。';
     el('message').textContent = '設定已儲存。';

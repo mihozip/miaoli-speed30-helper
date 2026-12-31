@@ -1,5 +1,24 @@
 # 開發紀錄
 
+## v1.2.0 苗栗縣學校集中化網站（ssin.mlc.edu.tw）公告草稿介接與合規檢查（2026-12-31）
+
+依《苗栗縣學校集中化網站學校端操作手冊（1091221）》與使用者提供之去識別化「新增消息（`/Manage/NewsData/AD_Data.php`）」空白表單結構，完成苗栗校網公告整備與按需授權介接：
+
+1. **校網合規檢查與純文字草稿模組（`modules/announcement/schoolweb.js`）**
+   - 針對校網四大強制檢核實作即時檢查：檔名須含中文字（自動產生補中文建議檔名）、單檔上限 10MB、允許副檔名白名單、Office 檔案強制配對 ODF（`doc/docx -> odt`、`xls/xlsx -> ods`、`ppt/pptx -> odp`）。
+   - 將民國／西元公文期限或含時間尾碼之活動日期（如 `115年12月31日 14:00`）安全轉為西元 `YYYY-MM-DD`，並輸出對齊 `#News_Content` 之純文字公告分段格式，過濾危險網址協定。
+2. **苗栗校網 Adapter 與按需授權動態註冊（`adapters/miaoli-schoolweb/`、`background/service-worker.js`、`manifest.json`）**
+   - `manifest.json` 採最小權限升級：新增 `scripting` 並於 `optional_host_permissions` 加入單一校網網域 `https://ssin.mlc.edu.tw/*`；未經使用者主動授權前完全不註冊校網腳本。
+   - 背景服務新增 `SET_SCHOOLWEB_DRAFT`（密件強制拒絕、存 `storage.session` 30 分鐘自動失效並隨登出清空）、`GET_SCHOOLWEB_DRAFT`、`CLEAR_SCHOOLWEB_DRAFT`、`GET_SCHOOLWEB_BRIDGE_STATUS`、`SYNC_SCHOOLWEB_BRIDGE`、`OPEN_SCHOOLWEB_NEWS`。
+   - 校網「新增消息」頁提示條（`#speed30-schoolweb-bar`，Shadow DOM 隔離）預設以安全「內部」範圍帶入，自動填入 `News_Title`、`#News_Content`、`#News_Range`、`#News_OffDate`、多筆相關連結（自動點擊 `#AddNew` 補列）與比對 `#JobName`，支援既有內容覆蓋確認條與「↩ 復原」，**絕不觸碰 `authenticity_token`、30 分鐘登出倒數與「確定新增（`.BtnAdd`）」按鈕**。
+3. **整合轉換器、同頁設定、離線模擬校網頁與自動化測試**
+   - 於 `converter/index.html`、`converter/converter.js` 整合校網整備卡片、即時合規檢查、同頁按需授權切換與「暫存草稿並開啟苗栗校網」；於 `content/settings-modal.js` 與 `options/` 同步顯示與管理校網授權狀態。
+   - 建立純虛構、去識別化離線模擬校網頁 `simulator/schoolweb/Manage/NewsData/AD_Data.html`，並擴充單元測試、離線瀏覽器測試與未封裝擴充功能測試。
+
+**測試與發佈**
+- `npm test` **18 項全部通過、0 失敗**（其中修正了含時間尾碼之民國日期正規化問題）。
+- 打包 `speed30-helper-miaoli-v1.2.0.zip` 並發佈 GitHub Release `v1.2.0`；實機校網 `ssin.mlc.edu.tw` 授權與表單帶入體驗列於 [docs/PENDING-VERIFICATION.md](docs/PENDING-VERIFICATION.md) 待實機驗證。
+
 ## v1.1.0 極簡直覺化介面大改版（2026-12-31）
 
 依使用者回饋「目前使用不直覺，且開發者備註僅於版本資訊顯示即可」，徹底精簡並重構前端互動體驗：

@@ -1,17 +1,17 @@
-# SPEED30 公文小助手｜苗栗縣學校版（v1.1.0）
+# SPEED30 公文小助手｜苗栗縣學校版（v1.2.0）
 
 > 開發者：**苗栗縣永貞國小彭智標開發**
 
-專為苗栗縣各級學校行政人員設計的 **Chrome / Microsoft Edge（Manifest V3）** 瀏覽器擴充功能，適用苗栗縣 SPEED30 公文管理整合系統（`https://od30.miaoli.gov.tw/SPEED30/*`）。
+專為苗栗縣各級學校行政人員設計的 **Chrome / Microsoft Edge（Manifest V3）** 瀏覽器擴充功能，適用苗栗縣 SPEED30 公文管理整合系統（`https://od30.miaoli.gov.tw/SPEED30/*`），並支援選配介接苗栗縣學校集中化網站（`https://ssin.mlc.edu.tw`）公告草稿帶入。
 
-> **重要說明**：目前所有自動化測試（17 項）皆於離線模擬站與 Playwright 環境通過；部分苗栗正式站欄位、DocNet 回寫、原站附件下載端點及實際簽辦流程仍列於 [docs/PENDING-VERIFICATION.md](docs/PENDING-VERIFICATION.md) **待實機驗證**。所有正式存檔、簽核、會辦送出、決行、歸檔與校網公告發布，一律保留承辦人於原系統人工確認。
+> **重要說明**：目前所有自動化測試（18 項）皆於離線模擬站與 Playwright 環境通過；部分苗栗正式站欄位、DocNet 回寫、原站附件下載端點、實際簽辦流程及苗栗校網實機授權帶入流程仍列於 [docs/PENDING-VERIFICATION.md](docs/PENDING-VERIFICATION.md) **待實機驗證**。所有正式存檔、簽核、會辦送出、決行、歸檔與校網公告發布（確定新增），一律保留承辦人於原系統人工確認。
 
 ---
 
 ## 快速安裝（3 分鐘完成）
 
 ### 方式一：直接下載安裝包（推薦，免用 Git）
-1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.1.0.zip`**。
+1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.2.0.zip`**。
 2. 將 ZIP 解壓縮到電腦中固定的資料夾（例如 `D:\speed30-helper-miaoli`，**之後請勿刪除或移動該資料夾**）。
 3. 開啟瀏覽器擴充功能管理頁：
    - **Chrome**：網址列輸入 `chrome://extensions/`
@@ -50,13 +50,17 @@ cd miaoli-speed30-helper
   - **會辦／附件**：點擊即於工具條下方輕量展開，不遮住下方公文本文。
   - **轉公告／日曆**：自動暫帶非密件摘要並於 **同頁視窗** 開啟轉換工具。
 
-### 4. 同頁「公文轉換／ZIP」與「歸檔核對」
-- 點選工具條的 **「公文轉換／ZIP」**（不開新分頁）：
+### 4. 同頁「轉公告／整理ZIP」、苗栗校網介接與「待歸檔核對」
+- 點選工具條的 **「轉公告／整理ZIP」**（不開新分頁）：
   - **匯入本機 PDF／公文 ZIP 壓縮包**：純本機解壓 ZIP、自動濾除 `.di`/`.sw` 與重複本文 PDF、自動解析欄位與建議檔名。
   - **頁內安全預覽**：免先下載開外部軟體，直接在視窗內預覽 **PDF、ODT、ODS、ODP 與圖片**。
   - **直接貼上純文字**：支援寬字距標籤、開會通知單與內文網址自動擷取。
-  - **一鍵草稿輸出**：產生無障礙 HTML 公告預覽、LINE 通知草稿、Email 轉寄草稿（含速別標註）、Google 日曆連結與 `.ics` 檔。
-- 點選 **「歸檔核對」**：在同頁檢視待歸檔案件、核對欄位完整性、逐筆在原站開啟並標記人工核對（不自動按下正式歸檔）。
+  - **苗栗縣學校集中化網站（`ssin.mlc.edu.tw`）公告整備與一鍵帶入（選配按需授權）**：
+    - 自動檢查附件是否符合校網四大硬性規定：**檔名含中文字（附自動補中文建議更名）**、**單檔 ≤ 10MB**、**允許副檔名**，以及 **Office 檔強制配對對應 ODF（`doc/docx→odt`、`xls/xlsx→ods`、`ppt/pptx→odp`）**。
+    - 依公文期限／活動日自動推算建議 **下架日期（`YYYY-MM-DD`）**，發布範圍預設為安全 **「內部」**（防原站預設「外部」誤對外公開）。
+    - 點選 **「暫存草稿並開啟苗栗校網」**（初次可於同頁同意授權 `ssin.mlc.edu.tw`），登入校網並進入 **「最新消息 → 新增消息」** 後，頁頂會自動出現精簡提示條，點 1 下 **「帶入公告草稿」** 即自動填妥標題、純文字內容、發布範圍、下架日期、多筆相關連結與職稱（支援一鍵復原與既有內容保護）；**絕不自動點擊「確定新增」**，請人工選取分類、核對發布範圍並手動上傳附件後自行送出。
+  - **多元草稿輸出**：同時支援無障礙 HTML 公告預覽、LINE 通知草稿、Email 轉寄草稿（含速別標註）、Google 日曆連結與 `.ics` 檔。
+- 點選 **「待歸檔核對」**：在同頁檢視待歸檔案件、核對欄位完整性、逐筆在原站開啟並標記人工核對（不自動按下正式歸檔）。
 
 ### 5. 每日漏檢提醒（工具列圖示 Popup）
 - 點瀏覽器右上角擴充功能圖示可查看 **上午（08:00–12:00）／下午（12:00–16:00）公文檢查紀錄**，亦可手動點 **「背景讀取待辦」**。
@@ -70,7 +74,7 @@ cd miaoli-speed30-helper
 
 ## 資安與隱私承諾
 
-- **最小權限**：僅要求 `storage`、`alarms`、`notifications` 與苗栗 SPEED30 單一網域（`https://od30.miaoli.gov.tw/SPEED30/*`）；不使用 `debugger`、`all_urls`、`cookies`、`nativeMessaging` 或任何外部 AI 網域。
+- **最小權限**：預設僅要求 `storage`、`alarms`、`notifications`、`scripting` 與苗栗 SPEED30 單一網域（`https://od30.miaoli.gov.tw/SPEED30/*`）；苗栗校網（`https://ssin.mlc.edu.tw/*`）與本機 AI 端點（`127.0.0.1`/`localhost`）均採 `optional_host_permissions` 按需授權，未啟用前不觸碰。絕不使用 `debugger`、`all_urls`、`cookies`、`nativeMessaging` 或任何外部 AI 網域。
 - **不碰憑證與帳密**：絕不讀取自然人憑證 PIN、帳號密碼或 Session Cookie，不繞過登入或刻意延長 Session。
 - **密件保護與不落盤**：偵測到密件／限閱即停止擷取；公文摘要與暫存草稿僅放 `chrome.storage.session`，登出即清除。
 - **人工確認原則**：不自動存檔、不自動簽核、不自動傳送會辦、不自動決行、不自動正式歸檔、不自動公開校網公告。

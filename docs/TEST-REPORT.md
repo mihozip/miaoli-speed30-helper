@@ -101,3 +101,14 @@ npm test 共 13 項通過。清單翻頁維持待辦讀取且無工具列。Chro
 ## v1.1.0
 
 測試日期：2026-12-31。命令：`npm test`。結果：**17 項通過、0 失敗**。驗證清單頁精簡 3 鍵與限辦到期徽章（不污染日期讀取）、唯一同頁四頁籤整合視窗（AI 與診斷皆預設收合、全程零開新分頁）、Editor 頂部一鍵常用範本列、頁內預覽確認條（空欄確認填入、已有內容之附加／覆蓋／取消保護）與一鍵復原功能。
+
+## v1.2.0
+
+測試日期：2026-12-31。命令：`npm test`。結果：**18 項通過、0 失敗**。
+
+新增與擴充之離線驗證項目：
+- 苗栗校網合規檢查與純文字草稿單元測試：中文檔名檢查與建議補中文更名、單檔 10MB 上限、允許副檔名白名單、Office/ODF 強制配對（`docx→odt`、`pptx→odp`、`xlsx→ods`）、民國含時間日期轉西元 `YYYY-MM-DD`、危險協定連結過濾，以及靜態檢查 `adapters/miaoli-schoolweb/news-form.js` 不含 `.submit(` 或點擊 `.BtnAdd`／`確定新增`。
+- 離線模擬校網頁（`simulator/schoolweb/Manage/NewsData/AD_Data.html`）整合測試：驗證 `converter/` 即時合規警告與下架日期自動推算，並於模擬校網「新增消息」頁驗證 `#speed30-schoolweb-bar` 顯示、預設安全「內部」範圍、一鍵帶入標題／純文字內容／下架日／2 筆相關連結（自動點擊 `#AddNew` 補列）／比對 `#JobName`、未觸發提交且未改動 `authenticity_token`、既有內容覆蓋確認與一鍵復原。
+- 未封裝擴充功能 Playwright 端對端測試：驗證 `SET_SCHOOLWEB_DRAFT` 明確拒絕密件公文、一般非密件可暫存至 `storage.session` 並清除，以及 `manifest.json` 維持最小權限（`optional_host_permissions` 含 `https://ssin.mlc.edu.tw/*`）。
+
+限制：尚未於真實 `https://ssin.mlc.edu.tw/Manage/NewsData/AD_Data.php` 正式站完成實機授權與帶入驗收。

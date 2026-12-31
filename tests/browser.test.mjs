@@ -182,6 +182,12 @@ test('離線模擬站與擴充功能整合', async () => {
     await page.waitForFunction(() => document.querySelector('#parseStatus').textContent.includes('ZIP 解壓完成'));
     assert.match(await page.locator('#parseStatus').textContent(), /附件 1 份/);
     assert.match(await page.locator('#attachments').inputValue(), /虛構實施計畫\.odt/);
+    assert.match(await page.locator('#swCompliance').textContent(), /附件合規檢查通過/);
+    // 模擬輸入未含中文且缺 odt 的 docx 附件，應立刻提示校網退件風險
+    await page.locator('#attachments').fill('attach01.docx');
+    assert.match(await page.locator('#swCompliance').textContent(), /校網附件退件風險/);
+    assert.match(await page.locator('#swCompliance').textContent(), /odt/);
+    assert.equal(await page.locator('#swOffDate').inputValue(), '2026-12-31');
     await page.locator('#zipFilesList .doc').nth(1).locator('button', { hasText: '頁內預覽' }).click();
     await page.waitForFunction(() => document.querySelector('#filePreviewBox').textContent.includes('虛構ODT計畫內文'));
     assert.equal(await page.locator('#previewCard').isVisible(), true);
@@ -356,6 +362,67 @@ test('離線模擬站與擴充功能整合', async () => {
     assert.equal(docnetCheck.jdocAfter, '擬依規定辦理。');
     assert.equal(docnetCheck.blockedChild.ok, false);
     assert.match(docnetCheck.blockedChild.reason, /已決行/);
+
+    // 離線模擬苗栗校網（ssin.mlc.edu.tw /Manage/NewsData/AD_Data.php）草稿帶入、多筆連結、既有內容保護與復原（絕不自動送出）
+    await page.goto(`http://127.0.0.1:${port}/simulator/schoolweb/Manage/NewsData/AD_Data.html`);
+    await page.evaluate(() => {
+      window.__swCleared = false;
+      window.chrome = {
+        runtime: {
+          getURL: path => `http://127.0.0.1:${location.port}/speed30-helper/${path}`,
+          sendMessage: async msg => {
+            if (msg.type === 'GET_SCHOOLWEB_DRAFT') {
+              return {
+                ok: true,
+                result: {
+                  title: '【最速件】虛構苗栗校網研習公告',
+                  content: '請各處室依期限完成報名。\n\n活動／開會時間：115年12月31日 14:00',
+                  range: '內',
+                  offDate: '2026-12-31',
+                  links: [
+                    { title: '線上報名表', url: 'https://example.edu.tw/apply' },
+                    { title: '實施計畫說明頁', url: 'https://example.edu.tw/plan' }
+                  ],
+                  jobName: '資訊組長',
+                  attachments: ['attach01.docx'],
+                  compliance: { errors: ['「attach01.docx」檔名不含中文字（校網會退件）。'] }
+                }
+              };
+            }
+            if (msg.type === 'CLEAR_SCHOOLWEB_DRAFT') {
+              window.__swCleared = true;
+              return { ok: true };
+            }
+            return { ok: true };
+          }
+        }
+      };
+    });
+    await page.addScriptTag({ type: 'module', url: `http://127.0.0.1:${port}/speed30-helper/adapters/miaoli-schoolweb/content.js` });
+    const swBar = page.locator('#speed30-schoolweb-bar');
+    await swBar.waitFor({ timeout: 4000 });
+    assert.match(await swBar.locator('#complianceBox').textContent(), /檔名不含中文字/);
+    assert.equal(await swBar.locator('#rangePick').inputValue(), '內');
+    await swBar.locator('#btnFill').click();
+    assert.equal(await page.locator('input[name="News_Title"]').inputValue(), '【最速件】虛構苗栗校網研習公告');
+    assert.match(await page.locator('#News_Content').inputValue(), /請各處室依期限完成報名/);
+    assert.equal(await page.locator('#News_Range').inputValue(), '內');
+    assert.equal(await page.locator('#News_OffDate').inputValue(), '2026-12-31');
+    assert.equal(await page.locator('#JobName').inputValue(), '資訊組長');
+    assert.equal(await page.locator('#UrlBlock input[name="WebUrl_Link[]"]').count(), 2);
+    assert.equal(await page.locator('#UrlBlock input[name="WebUrl_Title[]"]').nth(1).inputValue(), '實施計畫說明頁');
+    assert.equal(await page.locator('#UrlBlock input[name="WebUrl_Link[]"]').nth(1).inputValue(), 'https://example.edu.tw/plan');
+    assert.equal(await page.evaluate(() => window.__submitted), false);
+    assert.equal(await page.locator('#authenticity_token').inputValue(), 'mock-csrf-token-0000');
+    assert.equal(await page.evaluate(() => window.__swCleared), true);
+
+    // 測試既有內容覆蓋保護與復原
+    await swBar.locator('#btnFill').click();
+    await swBar.locator('#confirmStrip').waitFor({ state: 'visible' });
+    await swBar.locator('#btnCancelOverwrite').click();
+    await swBar.locator('#btnUndo').click();
+    assert.equal(await page.locator('input[name="News_Title"]').inputValue(), '');
+    assert.equal(await page.locator('#News_Range').inputValue(), '外');
   } finally {
     await browser.close();
     await new Promise(r => server.close(r));

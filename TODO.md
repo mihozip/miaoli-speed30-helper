@@ -1,6 +1,6 @@
-# 開發驗收清單（v1.1.0）
+# 開發驗收清單（v1.2.0）
 
-最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方（苗栗縣永貞國小彭智標開發）。已完成 v1.1.0 極簡直覺化大改版並發佈 GitHub Release `v1.1.0`。
+最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方（苗栗縣永貞國小彭智標開發）。已完成 v1.2.0 苗栗校網公告草稿介接與合規檢查並發佈 GitHub Release `v1.2.0`。
 
 狀態：[ ] 未開始、[~] 開發中、[x] 已完成並通過離線測試、[!] 待實機驗證、[-] 受阻。`[x]` 不代表苗栗正式站驗證。
 
@@ -118,3 +118,10 @@
 - [x] Editor 頁頂部直接攤開常用範本按鈕，淘汰原生 `confirm()` 改以頁內預覽確認條（支援附加／覆蓋／取消與一鍵復原，離線）
 - [x] 整併為唯一一套同頁四頁籤整合視窗，將本機 AI 與欄位診斷預設收納於設定折疊區，署名僅保留於版本資訊處（離線）
 - [!] 於苗栗正式站實機驗證清單到期徽章、Editor 一鍵範本列與頁內預覽確認填入體驗
+
+## v1.2.0
+
+- [x] 苗栗校網公告整備與合規檢查模組（純文字分段、民國轉西元下架日、中文檔名檢查與建議更名、10MB 上限、Office/ODF 強制配對檢核，離線）
+- [x] 苗栗校網 Adapter（`adapters/miaoli-schoolweb/`）與 `optional_host_permissions` 按需授權動態註冊（`https://ssin.mlc.edu.tw/*`，密件封鎖、預設內部範圍、支援多筆連結擴充與一鍵復原，絕不自動送出，離線）
+- [x] 離線模擬校網頁（`simulator/schoolweb/Manage/NewsData/AD_Data.html`）與自動化測試通過（18 / 18）
+- [!] 於真實苗栗縣學校集中化網站（`https://ssin.mlc.edu.tw/Manage/NewsData/AD_Data.php`）實機驗證授權、草稿帶入、分類選擇與附件上傳流程

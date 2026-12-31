@@ -33,3 +33,10 @@
 ## v1.0.6
 
 [!] 於實際安裝 Ollama 或 LM Studio 的行政電腦測試「測試本機模型連線」與 6 種 AI 建議草稿生成效果；確認外部雲端 AI 仍處於禁止外送狀態。
+
+## v1.2.0
+
+[!] 於真實苗栗縣學校集中化網站（`https://ssin.mlc.edu.tw`）以授權帳號登入並進入「最新消息 → 新增消息（`/Manage/NewsData/AD_Data.php`）」實機驗證：
+  1. 於同頁「轉公告／整理ZIP」點擊「啟用校網自動帶入授權」是否順利完成 `https://ssin.mlc.edu.tw/*` 按需授權與動態腳本註冊。
+  2. 進入校網「新增消息」頁時 `#speed30-schoolweb-bar` 是否正確顯示、點「帶入公告草稿」後是否正確填入 `News_Title`、`#News_Content`、`#News_Range`、`#News_OffDate`、多筆 `#UrlBlock` 連結與 `#JobName`，且 `.Cal_datepicker` 與表單驗證無衝突。
+  3. 確認人工選擇 `#NewsCateID`（分類）、核對發布範圍與手動上傳合規附件後，自行點擊「確定新增」可正常建立公告；確認本工具絕無自動送出或干擾 30 分鐘自動登出倒數。

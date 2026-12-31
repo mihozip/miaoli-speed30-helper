@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <title>離線模擬｜學校網站管理後臺（新增消息）</title>
+  <style>
+    body { font-family: 'Microsoft JhengHei', sans-serif; margin: 16px; background: #f8f9fa; color: #222; }
+    .FuctionTitle { font-size: 18px; font-weight: 700; margin-bottom: 10px; color: #2c4f85; }
+    fieldset { background: #fff; border: 1px solid #cbd5e1; padding: 14px; max-width: 1080px; margin: 0 auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: right; padding: 6px 8px; vertical-align: top; width: 120px; }
+    td { padding: 6px 8px; }
+    input[type="text"], textarea, select { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 4px; }
+    .BtnAdd { background: #2c4f85; color: #fff; border: 0; padding: 7px 16px; border-radius: 4px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="FuctionTitle">新增消息（離線模擬站）</div>
+  <form id="form1" name="form1" method="POST" action="/Manage/NewsData/AD_Data.php?">
+    <fieldset>
+      <legend>消息資料</legend>
+      <table>
+        <tr>
+          <th>分類：</th>
+          <td>
+            <select name="NewsCateID" id="NewsCateID" required>
+              <option value="">-請選擇-</option>
+            </select>
+          </td>
+        </tr>
+        <tr>
+          <th>發布範圍：</th>
+          <td>
+            <select name="News_Range" id="News_Range" required>
+              <option value="外">外部</option>
+              <option value="內">內部</option>
+            </select>
+          </td>
+        </tr>
+        <tr>
+          <th>標題：</th>
+          <td><input name="News_Title" type="text" style="width:100%" value="" required></td>
+        </tr>
+        <tr>
+          <th>內容：</th>
+          <td><textarea name="News_Content" id="News_Content" cols="85" rows="5" style="width:100%"></textarea></td>
+        </tr>
+        <tr>
+          <th>下架日期：</th>
+          <td><input name="News_OnDate" id="News_OnDate" type="hidden" value="2026-12-31"><input name="News_OffDate" id="News_OffDate" type="text" value="" class="Cal_datepicker" size="10"></td>
+        </tr>
+        <tr>
+          <th>置頂期限：</th>
+          <td><input name="News_TopDate" id="News_TopDate" type="text" value="" class="Cal_datepicker" size="10"></td>
+        </tr>
+        <tr>
+          <th>相關連結：</th>
+          <td>
+            <div id="UrlBlock">
+              <input type="text" name="WebUrl_Title[]" placeholder="網站名稱">
+              <input type="text" name="WebUrl_Link[]" placeholder="連結網址" style="width:60%">
+              <input id="AddNew" type="button" name="AddNew" onclick="TextAdd();" value="增加欄"><br>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th>新增者職稱：</th>
+          <td>
+            <select id="JobName" name="JobName" required>
+              <option value="">請選擇職稱</option>
+              <option value="教務主任">教務主任</option>
+              <option value="總務主任" selected>總務主任</option>
+              <option value="資訊組長">資訊組長</option>
+            </select>
+          </td>
+        </tr>
+      </table>
+    </fieldset>
+    <div style="text-align:center;margin-top:12px">
+      <input type="hidden" name="authenticity_token" id="authenticity_token" value="mock-csrf-token-0000">
+      <input type="submit" value="確定新增" class="BtnAdd">
+      <input type="button" value="取消">
+    </div>
+  </form>
+  <script>
+    window.__submitted = false;
+    document.getElementById('form1').addEventListener('submit', function (e) {
+      e.preventDefault();
+      window.__submitted = true;
+    });
+    var WebAbleCount = 0;
+    function TextAdd() {
+      var div = document.createElement('div');
+      div.id = 'WebData' + WebAbleCount;
+      div.innerHTML = '<input type="text" name="WebUrl_Title[]" placeholder="網站名稱"> <input type="text" name="WebUrl_Link[]" placeholder="連結網址" style="width:60%;"> <input type="button" value="刪除欄位">';
+      WebAbleCount++;
+      document.getElementById('UrlBlock').appendChild(div);
+    }
+    setTimeout(function () {
+      var cate = document.getElementById('NewsCateID');
+      cate.innerHTML = '<option value="">-請選擇-</option><option value="1">學校公告</option><option value="2">親師園地</option>';
+    }, 50);
+  </script>
+</body>
+</html>

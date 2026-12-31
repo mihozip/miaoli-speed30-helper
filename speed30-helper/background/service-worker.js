@@ -1,19 +1,67 @@
 import {ensureAlarms, notifyIfMissed} from './scheduler.js';
 import {backgroundTodoProbe} from './probe.js';
 import {
-  recordCheck, todayStatus, setDocuments, getDocuments, getSettings, getLocalAiToken, setLocalAiToken,
-  setConverterDraft, setPendingOpinionDraft, getPendingOpinionDraft, clearPendingOpinionDraft, clearDocuments
+  recordCheck, todayStatus, setDocuments, getDocuments, getSettings, setSettings, getLocalAiToken, setLocalAiToken,
+  setConverterDraft, setPendingOpinionDraft, getPendingOpinionDraft, clearPendingOpinionDraft,
+  setSchoolWebDraft, getSchoolWebDraft, clearSchoolWebDraft, clearDocuments
 } from '../shared/storage.js';
 import {createProvider, LocalProvider} from '../modules/ai/provider.js';
-import {BASE} from '../shared/constants.js';
+import {BASE, SCHOOLWEB_BASE} from '../shared/constants.js';
+import {SCHOOLWEB_PERMISSION_PATTERN, SCHOOLWEB_NEWS_URL, safeHttpUrl} from '../modules/announcement/schoolweb.js';
 
-chrome.runtime.onInstalled.addListener(ensureAlarms);
+const SCHOOLWEB_SCRIPT_ID = 'miaoli-schoolweb-news';
+
+async function hasSchoolWebPermission() {
+  if (!chrome.permissions?.contains) return false;
+  try {
+    return await chrome.permissions.contains({ origins: [SCHOOLWEB_PERMISSION_PATTERN] });
+  } catch {
+    return false;
+  }
+}
+
+async function syncSchoolWebScriptRegistration() {
+  const settings = await getSettings();
+  const hasPermission = await hasSchoolWebPermission();
+  const shouldRegister = Boolean(settings.schoolWebEnabled && hasPermission);
+  if (!chrome.scripting?.registerContentScripts) {
+    return { enabled: Boolean(settings.schoolWebEnabled), hasPermission, registered: false };
+  }
+  try {
+    const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SCHOOLWEB_SCRIPT_ID] });
+    if (shouldRegister) {
+      const def = {
+        id: SCHOOLWEB_SCRIPT_ID,
+        matches: [`${SCHOOLWEB_BASE}/Manage/NewsData/*`],
+        js: ['adapters/miaoli-schoolweb/bootstrap.js'],
+        runAt: 'document_idle'
+      };
+      if (existing.length) await chrome.scripting.updateContentScripts([def]);
+      else await chrome.scripting.registerContentScripts([def]);
+      return { enabled: true, hasPermission: true, registered: true };
+    }
+    if (existing.length) {
+      await chrome.scripting.unregisterContentScripts({ ids: [SCHOOLWEB_SCRIPT_ID] });
+    }
+    return { enabled: Boolean(settings.schoolWebEnabled), hasPermission, registered: false };
+  } catch {
+    return { enabled: Boolean(settings.schoolWebEnabled), hasPermission, registered: false };
+  }
+}
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await ensureAlarms();
+  await syncSchoolWebScriptRegistration();
+});
 chrome.runtime.onStartup.addListener(async () => {
   await ensureAlarms();
+  await syncSchoolWebScriptRegistration();
   const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
   if (m >= 720) await notifyIfMissed('morning', now);
   if (m >= 960) await notifyIfMissed('afternoon', now);
 });
+chrome.permissions?.onAdded?.addListener(() => { syncSchoolWebScriptRegistration().catch(() => {}); });
+chrome.permissions?.onRemoved?.addListener(() => { syncSchoolWebScriptRegistration().catch(() => {}); });
 chrome.alarms.onAlarm.addListener(a => {
   if (a.name === 'speed30-morning-reminder') notifyIfMissed('morning');
   if (a.name === 'speed30-afternoon-reminder') notifyIfMissed('afternoon');
@@ -54,6 +102,46 @@ function isAllowedAiSender(sender) {
   return url.startsWith(`${BASE}/SPEED30/`) || url.startsWith(chrome.runtime.getURL(''));
 }
 
+function isSchoolWebSender(sender) {
+  const url = String(sender.tab?.url || sender.url || '');
+  return url.startsWith(`${SCHOOLWEB_BASE}/`) || url.startsWith(chrome.runtime.getURL(''));
+}
+
+function sanitizeSchoolWebDraft(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.restricted) return null;
+  const pick = (v, max = 300) => String(v || '').trim().slice(0, max);
+  const title = pick(raw.title, 200);
+  const content = String(raw.content || '').trim().slice(0, 8000);
+  if (!title && !content) return null;
+  const range = raw.range === '外' ? '外' : '內';
+  const offDate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.offDate || '').trim()) ? String(raw.offDate).trim() : '';
+  const topDate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.topDate || '').trim()) ? String(raw.topDate).trim() : '';
+  const links = Array.isArray(raw.links)
+    ? raw.links
+      .map(item => ({ title: pick(item?.title, 60), url: safeHttpUrl(item?.url) }))
+      .filter(item => item.url)
+      .slice(0, 10)
+    : [];
+  const attachments = Array.isArray(raw.attachments)
+    ? raw.attachments.map(x => pick(x, 120)).filter(Boolean).slice(0, 30)
+    : [];
+  const complianceErrors = Array.isArray(raw.compliance?.errors)
+    ? raw.compliance.errors.map(x => pick(x, 160)).filter(Boolean).slice(0, 10)
+    : [];
+  return {
+    title,
+    content,
+    range,
+    offDate,
+    topDate,
+    links,
+    jobName: pick(raw.jobName, 40),
+    attachments,
+    compliance: { errors: complianceErrors }
+  };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   (async () => {
     switch (msg?.type) {
@@ -83,6 +171,39 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       case 'CLEAR_PENDING_OPINION_DRAFT':
         await clearPendingOpinionDraft();
         return { ok: true };
+      case 'SET_SCHOOLWEB_DRAFT': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        if (msg.draft?.restricted) return { ok: false, error: '密件或限閱公文禁止暫存為校網公告草稿。' };
+        const draft = sanitizeSchoolWebDraft(msg.draft);
+        if (!draft) return { ok: false, error: '公告標題與內容不可同時為空。' };
+        await setSchoolWebDraft(draft);
+        return { ok: true };
+      }
+      case 'GET_SCHOOLWEB_DRAFT': {
+        if (!isSchoolWebSender(sender)) return { ok: false, result: null };
+        return { ok: true, result: await getSchoolWebDraft() };
+      }
+      case 'CLEAR_SCHOOLWEB_DRAFT': {
+        if (!isAllowedAiSender(sender) && !isSchoolWebSender(sender)) throw Error('來源不符');
+        await clearSchoolWebDraft();
+        return { ok: true };
+      }
+      case 'GET_SCHOOLWEB_BRIDGE_STATUS': {
+        if (!isAllowedAiSender(sender) && !isSchoolWebSender(sender)) throw Error('來源不符');
+        return { ok: true, result: await syncSchoolWebScriptRegistration() };
+      }
+      case 'SYNC_SCHOOLWEB_BRIDGE': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        if (typeof msg.enabled === 'boolean') {
+          await setSettings({ schoolWebEnabled: msg.enabled });
+        }
+        return { ok: true, result: await syncSchoolWebScriptRegistration() };
+      }
+      case 'OPEN_SCHOOLWEB_NEWS': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        await chrome.tabs.create({ url: SCHOOLWEB_NEWS_URL });
+        return { ok: true };
+      }
       case 'GET_LOCAL_AI_TOKEN': {
         if (!isAllowedAiSender(sender)) throw Error('來源不符');
         return { ok: true, token: await getLocalAiToken() };

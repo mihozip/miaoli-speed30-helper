@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>公文轉換預覽</title><link rel="stylesheet" href="../assets/app.css"></head>
 <body>
-<header><h1>公文轉換預覽</h1><small>純本機處理；支援 PDF、公文 ZIP、純文字解析、頁內預覽、Email 與 Google 日曆草稿，所有欄位均須人工核對。</small></header>
+<header><h1>公文轉換預覽</h1><small>純本機處理；支援 PDF、公文 ZIP、純文字解析、苗栗校網公告整備與合規檢查、Email 與 Google 日曆草稿，所有欄位均須人工核對。</small></header>
 <main>
   <section class="card">
     <h2>匯入公文資料（純本機）</h2>
@@ -35,6 +35,21 @@
     <div class="row"><label for="links">相關連結（每行一筆網址）</label><textarea id="links"></textarea></div>
     <div class="row"><label for="attachments">附件清單（每行一筆）</label><textarea id="attachments"></textarea></div>
     <div class="row"><label for="emailRecipients">Email 轉寄對象（可選，逗號分隔）</label><input id="emailRecipients" placeholder="例：a@example.edu.tw, b@example.edu.tw"></div>
+
+    <div class="card" style="background:#f5f9ff;border-color:#c6d9ee;margin:10px 0">
+      <h2 style="margin-top:0">苗栗縣學校集中化網站（ssin.mlc.edu.tw）公告整備</h2>
+      <p class="notice" style="margin:0 0 8px">校網「最新消息」內容欄為純文字框，並強制檢核「檔名含中文」「單檔 ≤ 10MB」與「Office 檔必配對應 ODF（odt／ods／odp）」。本功能僅協助帶入草稿，<strong>絕不自動點擊「確定新增」</strong>。</p>
+      <div class="row"><label for="swRange">校網發布範圍（預設「內部」，防誤對外公開）</label><select id="swRange"><option value="內">內部（校內人員瀏覽，安全預設）</option><option value="外">外部（對外公開於學校前台）</option></select></div>
+      <div class="row"><label for="swOffDate">建議下架日期（YYYY-MM-DD，留空＝永久發佈）</label><input id="swOffDate" placeholder="例：2026-12-31"></div>
+      <div id="swCompliance" role="status" style="margin:6px 0;font-size:13px"></div>
+      <div class="toolbar">
+        <button id="sendSchoolWeb" type="button">暫存草稿並開啟苗栗校網</button>
+        <button id="copySchoolWeb" type="button" class="secondary">複製校網純文字</button>
+        <button id="toggleSchoolWebBridge" type="button" class="secondary">啟用校網自動帶入授權</button>
+      </div>
+      <p id="swBridgeStatus" class="muted" role="status" style="margin:6px 0 0"></p>
+    </div>
+
     <button id="preview">產生預覽</button><div id="rendered"></div>
     <h2>無障礙 HTML 原始碼</h2><pre id="html"></pre>
     <div class="toolbar">

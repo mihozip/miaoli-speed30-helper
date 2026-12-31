@@ -133,6 +133,14 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
             <p class="status" id="mAiStatus" role="status"></p>
           </div>
 
+          <div class="card">
+            <h3>苗栗校網公告輔助填入（ssin.mlc.edu.tw，選配）</h3>
+            <p class="notice" id="mSchoolWebStatus">檢查校網授權狀態中…</p>
+            <div class="toolbar">
+              <button type="button" class="secondary" id="mGoSchoolWeb">前往「轉公告／整理ZIP」管理校網授權</button>
+            </div>
+          </div>
+
           <details class="advanced" id="mAiDetails">
             <summary>進階選配：本機 AI 模型擴充（預設關閉，有需要再展開）</summary>
             <div class="adv-body">
@@ -260,6 +268,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
 
   $('closeModal').onclick = closeSettingsModal;
   $('backdrop').onclick = e => { if (e.target === $('backdrop')) closeSettingsModal(); };
+  $('mGoSchoolWeb').onclick = () => switchTab('converter');
 
   $('mCopyDiag').onclick = async () => {
     const diag = collectDiagnostics(document, { page: isEditorPage() ? 'editor' : pageState() });
@@ -382,13 +391,18 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   document.body.append(host);
   switchTab(tab);
 
-  const [settings, tokenRes, loadedTemplates] = await Promise.all([
+  const [settings, tokenRes, loadedTemplates, swStatusRes] = await Promise.all([
     getSettings(),
     sendRuntime({ type: 'GET_LOCAL_AI_TOKEN' }),
-    loadTemplates()
+    loadTemplates(),
+    sendRuntime({ type: 'GET_SCHOOLWEB_BRIDGE_STATUS' })
   ]);
   $('mRole').replaceChildren(...ROLES.map(r => new Option(r, r)));
   $('mRole').value = settings.role || '文書人員';
+  const sw = swStatusRes?.ok ? swStatusRes.result : null;
+  $('mSchoolWebStatus').textContent = sw?.registered
+    ? '目前狀態：已授權並啟用。進到苗栗校網「最新消息 → 新增消息」時會顯示草稿帶入條（不自動送出）。'
+    : '目前狀態：未啟用（選配）。如需於苗栗校網一鍵帶入公文公告草稿，請點下方按鈕於同頁進行按需授權。';
   $('mAiEnabled').checked = !!settings.aiEnabled;
   $('mAiDetails').open = !!settings.aiEnabled;
   $('mAiProtocol').value = settings.aiProtocol || 'ollama';

@@ -60,6 +60,23 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     await page.locator('#aiEndpoint').fill('http://127.0.0.1:11434');
     await page.locator('#saveSettings').click();
 
+    // 驗證密件禁止暫存為校網草稿，一般非密件可安全暫存至 session 並清除
+    const secretReject = await page.evaluate(() => chrome.runtime.sendMessage({
+      type: 'SET_SCHOOLWEB_DRAFT',
+      draft: { title: '密件不可暫存', content: '密件內文', restricted: true }
+    }));
+    assert.equal(secretReject.ok, false);
+    assert.match(secretReject.error, /密件/);
+    const normalSave = await page.evaluate(() => chrome.runtime.sendMessage({
+      type: 'SET_SCHOOLWEB_DRAFT',
+      draft: { title: '虛構資訊安全研習通知', content: '請依限報名', range: '內', offDate: '2026-12-31', links: [{ title: '報名頁', url: 'https://example.edu.tw/reg' }] }
+    }));
+    assert.equal(normalSave.ok, true);
+    const savedDraft = await page.evaluate(() => chrome.storage.session.get('speed30SchoolWebDraft'));
+    assert.equal(savedDraft.speed30SchoolWebDraft.title, '虛構資訊安全研習通知');
+    assert.equal(savedDraft.speed30SchoolWebDraft.range, '內');
+    await page.evaluate(() => chrome.runtime.sendMessage({ type: 'CLEAR_SCHOOLWEB_DRAFT' }));
+
     const site = 'https://od30.miaoli.gov.tw/SPEED30/';
     await page.route(site + '**', route => {
       const url = route.request().url();
@@ -185,6 +202,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     }
     assert.equal(await convFrame.locator('#title').inputValue(), '虛構資訊安全研習通知');
     assert.equal(await convFrame.locator('#agency').inputValue(), '虛構縣府教育處');
+    assert.equal(await convFrame.locator('#swOffDate').inputValue(), '2026-12-31');
     await page.keyboard.press('Escape');
     await modal.waitFor({ state: 'detached', timeout: 3000 });
 

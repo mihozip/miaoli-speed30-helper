@@ -1,15 +1,18 @@
 {
   "manifest_version": 3,
   "name": "SPEED30 公文小助手｜苗栗學校版",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "苗栗縣永貞國小彭智標",
   "description": "苗栗縣學校公文檢查、工作面板與人工確認輔助工具（苗栗縣永貞國小彭智標開發）。",
-  "permissions": ["storage", "alarms", "notifications"],
+  "permissions": ["storage", "alarms", "notifications", "scripting"],
   "host_permissions": ["https://od30.miaoli.gov.tw/SPEED30/*"],
-  "optional_host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "optional_host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "https://ssin.mlc.edu.tw/*"],
   "background": {"service_worker": "background/service-worker.js", "type": "module"},
   "content_scripts": [{"matches": ["https://od30.miaoli.gov.tw/SPEED30/*"], "js": ["content/bootstrap.js"], "run_at": "document_idle", "all_frames": true}],
-  "web_accessible_resources": [{"resources": ["content/*.js", "adapters/miaoli-speed30/*.js", "modules/*/*.js", "shared/*.js", "converter/*", "archive/*", "assets/*"], "matches": ["https://od30.miaoli.gov.tw/*"]}],
+  "web_accessible_resources": [
+    {"resources": ["content/*.js", "adapters/miaoli-speed30/*.js", "modules/*/*.js", "shared/*.js", "converter/*", "archive/*", "assets/*"], "matches": ["https://od30.miaoli.gov.tw/*"]},
+    {"resources": ["adapters/miaoli-schoolweb/*.js", "shared/*.js"], "matches": ["https://ssin.mlc.edu.tw/*"]}
+  ],
   "action": {"default_title": "SPEED30 公文小助手", "default_popup": "popup/index.html"},
   "options_page": "options/index.html",
   "icons": {"128": "assets/icon128.png"}
