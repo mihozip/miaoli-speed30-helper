@@ -77,7 +77,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.2.4');
+  assert.equal(m.version, '1.3.0');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(Object.keys(m.icons).sort(), ['128', '16', '32', '48']);
   for (const rel of Object.values(m.icons)) {

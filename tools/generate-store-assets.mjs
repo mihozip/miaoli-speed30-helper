@@ -60,32 +60,82 @@ try {
         return route.fulfill({
           contentType: 'text/html; charset=utf-8',
           body: `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><style>
-            body{margin:0;font-family:'Microsoft JhengHei',sans-serif;background:#eef3f9;color:#1b2a3a}
-            .top{background:#2c4f85;color:#fff;padding:12px 20px;font-weight:700;display:flex;justify-content:space-between}
-            .wrap{max-width:1180px;margin:16px auto;padding:0 16px;display:flex;flex-direction:column;gap:12px}
-            .card{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:16px}
-            .desktop-title{font-size:16px;font-weight:700;color:#2c4f85;margin-bottom:8px}
-            .ContentEditor p{margin:6px 0;line-height:1.6}
-            #flow-opinion-input{min-height:110px;border:1px solid #b5cce4;border-radius:6px;padding:10px;background:#fff;font-size:14px}
+            body{margin:0;font-family:'Microsoft JhengHei',sans-serif;background:#eef3f9;color:#1b2a3a;height:100vh;display:flex;flex-direction:column}
+            .header.priority-nav{background:#fff;border-bottom:1px solid #d5e1ee;padding:8px 16px;display:flex;align-items:center}
+            ul.nav.nav-list{list-style:none;margin:0;padding:0;display:flex;gap:8px;align-items:center}
+            li.sg-btn.sg-btn-default{border:1px solid #cddceb;border-radius:4px;background:#fff;height:33px;display:inline-flex;align-items:center;padding:0 12px;font-size:13px;font-weight:600;color:#2c4f85}
+            li.sg-btn.sg-btn-default a{color:#2c4f85;text-decoration:none}
+            .cols{flex:1;display:grid;grid-template-columns:190px 1fr 370px;min-height:0}
+            .left{background:#f8fbff;border-right:1px solid #d5e1ee;padding:12px;font-size:12.5px}
+            .left .att{background:#e9f1fb;border-radius:4px;padding:6px 8px;margin-top:6px;color:#244476}
+            .center{padding:14px 20px;overflow:auto}
+            .paper{background:#fff;border:1px solid #d4e2f0;border-radius:6px;padding:20px 24px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+            .desktop-title{font-size:13.5px;font-weight:700;color:#2c4f85;background:#dbeafe;padding:6px 12px;border-radius:4px;text-align:center;margin-bottom:14px}
+            .ContentEditor p{margin:8px 0;line-height:1.7;font-size:14px}
+            .aside{background:#fff;border-left:1px solid #d5e1ee;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+            .aside-title{font-weight:700;color:#2c4f85;font-size:14px;border-bottom:2px solid #2c4f85;padding-bottom:6px}
+            #flow-opinion-input{min-height:115px;border:1px solid #c5d7ea;border-radius:4px;padding:10px;background:#fff;font-size:13.5px;color:#14283b}
+            .quick-row{display:flex;gap:5px;margin-top:8px}
+            .quick-row div{border:1px solid #d4dce6;background:#f8fafc;border-radius:3px;padding:3px 9px;font-size:12px;color:#475569}
+            .send-row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+            .send-btn{padding:6px 14px;border-radius:4px;border:1px solid #cbd5e1;background:#fff;font-size:12.5px}
+            .send-btn.blue{background:#0ea5e9;border-color:#0ea5e9;color:#fff;font-weight:700}
+            .history{border-top:1px solid #e2e8f0;padding-top:10px;font-size:12.5px;color:#334155}
+            .history .item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin-top:6px;line-height:1.5}
           </style></head><body class="editor-normal">
-            <div class="top"><span>SPEED30 公文編輯畫面（離線虛構範例）</span><span>範例學校｜總務處</span></div>
-            <div class="wrap">
-              <div class="card">
-                <div class="desktop-title">公文文號：1150012345</div>
-                <div class="ContentEditor">
-                  <p><strong>發文機關：</strong>虛構苗栗縣政府教育處</p>
-                  <p><strong>主旨：</strong>檢送「115年度校園資訊安全與無障礙網站研習實施計畫」1份，請貴校派員參加並公告周知，請查照。</p>
-                  <p><strong>速別：</strong>速件　<strong>辦理期限：</strong>115/12/31</p>
-                  <p><strong>說明：</strong>一、研習時間訂於 115 年 12 月 31 日下午 2 時，地點於虛構教育研習中心。二、請各校於限辦日前完成報名。</p>
-                </div>
-                <div class="doc-item-info"><ul class="doc-sub-list" style="margin:8px 0 0;padding-left:18px">
-                  <li class="doc-sub-list-item"><span class="doc-sub-list-content"><span class="doc-sub-list-label">來文附件：</span><a href="#">研習實施計畫.pdf</a></span></li>
-                  <li class="doc-sub-list-item"><span class="doc-sub-list-content"><span class="doc-sub-list-label">來文附件：</span><a href="#">報名表.odt</a></span></li>
-                </ul></div>
+            <div class="header priority-nav">
+              <ul class="nav nav-list">
+                <li class="sg-btn sg-btn-default"><a data-speed-action="save" href="#">存檔</a></li>
+                <li class="sg-btn sg-btn-default"><a href="#">簽辦流程圖</a></li>
+                <li class="sg-btn sg-btn-default"><a href="#">附件</a></li>
+                <li class="sg-btn sg-btn-default"><a href="#">列印</a></li>
+                <li id="nav-btn-close" class="sg-btn sg-btn-default"><a data-speed-action="close" href="#">關閉視窗</a></li>
+              </ul>
+            </div>
+            <div class="cols">
+              <div class="left">
+                <div style="font-weight:700;color:#2c4f85">來文附件</div>
+                <div class="att">來文附件 研習實施計畫.pdf</div>
+                <div class="att">來文附件 報名表.odt</div>
               </div>
-              <div class="card">
-                <div style="font-weight:700;color:#2c4f85;margin-bottom:6px">擬辦意見（個人意見欄）</div>
-                <div id="flow-opinion-input" contenteditable="true"></div>
+              <div class="center">
+                <div class="paper">
+                  <div class="desktop-title">公文文號：1150012345（離線虛構範例）</div>
+                  <div class="ContentEditor">
+                    <h2 style="text-align:center;margin:8px 0 14px;font-size:20px">虛構苗栗縣政府教育處 函</h2>
+                    <p><strong>發文機關：</strong>虛構苗栗縣政府教育處</p>
+                    <p><strong>速別：</strong>速件　<strong>辦理期限：</strong>115/12/31</p>
+                    <p><strong>主旨：</strong>檢送「115年度校園資訊安全與無障礙網站研習實施計畫」1份，請貴校派員參加並公告周知，請查照。</p>
+                    <p><strong>說明：</strong>一、研習時間訂於 115 年 12 月 31 日下午 2 時，地點於虛構教育研習中心。二、請各校於限辦日前完成報名。</p>
+                  </div>
+                </div>
+              </div>
+              <div class="aside">
+                <div class="right-panel-wrapper">
+                  <div class="aside-title">簽核意見</div>
+                  <div class="aside-mod-content" style="margin-top:8px">
+                    <div class="comment-content">
+                      <div class="comment-tab-content">
+                        <div id="flow-opinion-input" contenteditable="true"></div>
+                      </div>
+                    </div>
+                    <div class="quick-row">
+                      <div data-speed-action="InsertOpinion0">可</div>
+                      <div data-speed-action="InsertOpinion1">閱</div>
+                      <div data-speed-action="InsertOpinion2">發</div>
+                      <div data-speed-action="InsertOpinion3">如擬</div>
+                      <div data-speed-action="InsertOpinion4">同意</div>
+                    </div>
+                    <div class="send-row">
+                      <span class="send-btn">傳送</span>
+                      <span class="send-btn blue">決行傳送</span>
+                    </div>
+                  </div>
+                  <div class="history">
+                    <div style="font-weight:700;color:#2c4f85">歷史簽核意見</div>
+                    <div class="item"><strong>承辦組長</strong>（115/12/31 10:15）<br>擬：擬公告周知本校教職員工並於期限前完成報名。</div>
+                  </div>
+                </div>
               </div>
             </div>
           </body></html>`
@@ -142,7 +192,7 @@ try {
     await page.screenshot({ path: resolve(outDir, 'screenshot-2-editor-1280x800.png') });
 
     // 截圖 3：同頁整合視窗「轉公告／整理ZIP」含苗栗校網合規檢查
-    await page.locator('#speed30-inline-bar [data-cmd="announcement"]').click();
+    await page.locator('ul.nav.nav-list li[data-speed30-nav="announcement"] a').click();
     await page.locator('#speed30-settings-modal').waitFor({ timeout: 4000 });
     const convFrame = page.frameLocator('#speed30-settings-modal #converterFrame');
     await convFrame.locator('#title').waitFor({ timeout: 4000 });

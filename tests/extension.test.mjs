@@ -18,7 +18,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/popup/index.html`);
     await page.locator('#todoCount').waitFor();
-    assert.match(await page.locator('#versionLine').textContent(), /v1\.2\.4/);
+    assert.match(await page.locator('#versionLine').textContent(), /v1\.3\.0/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#todoCount').textContent(), '尚未支援');
     assert.equal(await page.locator('#morning').textContent(), '尚未檢查');
@@ -48,7 +48,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/options/index.html`);
     await page.locator('#templateList option').first().waitFor();
-    assert.match(await page.locator('#versionHeading').textContent(), /v1\.2\.4/);
+    assert.match(await page.locator('#versionHeading').textContent(), /v1\.3\.0/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#autoUpdateNotice').isChecked(), true);
 
@@ -100,6 +100,46 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
       const url = route.request().url();
       if (url.endsWith('/Memo')) {
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<textarea name="Opinion"></textarea>' });
+      }
+      if (url.includes('/SUPERDESK/SUPERDESK/Editor/Native')) {
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><html lang="zh-Hant"><body class="editor-normal">
+            <div class="header priority-nav">
+              <ul class="nav nav-list">
+                <li class="sg-btn sg-btn-default"><a data-speed-action="save" href="#">存檔</a></li>
+                <li id="nav-btn-close" class="sg-btn sg-btn-default"><a data-speed-action="close" href="#">關閉視窗</a></li>
+              </ul>
+            </div>
+            <div class="left-panel"><div>來文附件 1150001_研習實施計畫.pdf</div></div>
+            <div class="center-panel">
+              <div class="desktop-title">公文文號：1150012345</div>
+              <div class="ContentEditor">
+                <p>發文機關：虛構縣府教育處</p>
+                <p>主旨：虛構三欄融合測試公文</p>
+                <p>辦理期限：115/12/31</p>
+              </div>
+            </div>
+            <div class="aside">
+              <div class="right-panel-wrapper">
+                <div class="aside-mod-content">
+                  <div class="comment-content">
+                    <div class="comment-tab-content">
+                      <div id="flow-opinion-input" contenteditable="true"><br></div>
+                    </div>
+                  </div>
+                  <div class="quick-row">
+                    <div data-speed-action="InsertOpinion0">可</div>
+                    <div data-speed-action="InsertOpinion1">如擬</div>
+                  </div>
+                </div>
+                <div class="sign-history-box">
+                  <div class="sign-card"><div>擬：擬公告周知本校教職員工並依限填報。</div></div>
+                </div>
+              </div>
+            </div>
+          </body></html>`
+        });
       }
       if (url.includes('/SUPERDESK/SUPERDESK/Editor/Rich')) {
         return route.fulfill({
@@ -183,7 +223,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(context.pages().length, pagesBefore);
     assert.equal(await modal.locator('#mAiDetails').evaluate(el => el.open), false);
     assert.equal(await modal.locator('#mDiagDetails').evaluate(el => el.open), false);
-    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.2\.4/);
+    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.3\.0/);
     assert.equal(await modal.locator('#mCheckUpdate').isVisible(), true);
     assert.equal(await modal.locator('#mAutoUpdate').isChecked(), true);
     await modal.locator('#mRole').selectOption('總務主任');
@@ -264,12 +304,35 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     await page.frames()[1].waitForFunction(() => document.querySelector('textarea').value.length > 0, null, { timeout: 3000 });
     assert.equal(await page.frameLocator('iframe').locator('#speed30-inline-bar').count(), 0);
 
-    // 4. 離開至無公文特徵頁面時自動移除內嵌工具條
+    // 3b. 驗證實機同款三欄融合版面：頂部 ul.nav.nav-list 原生接續 3 鍵＋右欄就地融合（中間公文零遮擋）＋右欄自動讀取前手「擬：」意見
+    await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/Native');
+    await inlineBar.waitFor({ timeout: 5000 });
+    assert.equal(await inlineBar.getAttribute('data-dock'), 'aside');
+    assert.equal(await page.locator('ul.nav.nav-list li.speed30-nav-item').count(), 3);
+    assert.equal(await page.locator('.center-panel #speed30-inline-bar').count(), 0);
+    assert.equal(await page.locator('.aside #speed30-inline-bar').count(), 1);
+    assert.match(await inlineBar.locator('[data-cmd="toggle-review"]').textContent(), /前手已擬辦・如擬/);
+    // 測試點擊頂部原廠風格「轉公告／日曆」按鈕直接開啟同頁視窗並帶入左欄附件
+    await page.locator('ul.nav.nav-list li[data-speed30-nav="announcement"] a').click();
+    await modal.waitFor({ timeout: 4000 });
+    const convFrame2 = page.frameLocator('#speed30-settings-modal #converterFrame');
+    await convFrame2.locator('#title').waitFor({ timeout: 4000 });
+    for (let i = 0; i < 20; i++) {
+      if (await convFrame2.locator('#title').inputValue()) break;
+      await page.waitForTimeout(100);
+    }
+    assert.equal(await convFrame2.locator('#title').inputValue(), '虛構三欄融合測試公文');
+    assert.match(await convFrame2.locator('#attachments').inputValue(), /研習實施計畫\.pdf/);
+    await page.keyboard.press('Escape');
+    await modal.waitFor({ state: 'detached', timeout: 3000 });
+
+    // 4. 離開至無公文特徵頁面時自動移除內嵌工具條與頂部原廠風格按鈕
     await page.evaluate(url => {
       document.querySelectorAll('iframe').forEach(f => f.remove());
       history.pushState(null, '', url);
     }, site + 'Home/');
     await inlineBar.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await page.locator('li.speed30-nav-item').count(), 0);
     await page.close();
   } finally {
     await context.close();

@@ -12,12 +12,14 @@ import {deadlineStatus} from '../shared/utils.js';
 
 const BAR_ID = 'speed30-inline-bar';
 const ROW_STYLE_ID = 'speed30-row-style';
+const NAV_ITEM_CLASS = 'speed30-nav-item';
 const COMMON_UNITS = ['教務處', '學務處', '總務處', '輔導室', '人事室', '會計室'];
 
 let openSubPanelKind = '';
 let lastEditorSignature = '';
 let reviewModeDocKey = '';
 let reviewModeOverride = null;
+let headerActionHandlers = { announcement: null, attachments: null, settings: null };
 
 async function copyText(value) {
   try {
@@ -56,41 +58,121 @@ function ensureRowStyle() {
     .speed30-due-badge.today{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}
     .speed30-due-badge.soon{background:#fef3c7;color:#854d0e;border:1px solid #fcd34d}
     .speed30-row-secret{display:inline-block;margin-left:6px;font:600 11px/1.3 'Microsoft JhengHei',sans-serif;padding:1px 6px;border-radius:4px;background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db;vertical-align:middle}
+    .speed30-nav-item.speed30-nav-first{margin-left:10px;position:relative}
+    .speed30-nav-item.speed30-nav-first::before{content:'';position:absolute;left:-6px;top:6px;bottom:6px;width:1px;background:#cbd5e1}
+    .speed30-nav-item a{cursor:pointer;text-decoration:none}
   `;
   (document.head || document.documentElement).append(st);
 }
 
-function findInlineAnchor(isEditor) {
-  if (isEditor) {
-    return document.querySelector('.desktop-title')
-      || document.querySelector('ul.nav-list')
-      || document.querySelector('.ContentEditor')
-      || document.querySelector('#detailView:not([hidden])')
-      || document.querySelector('main')
-      || document.body?.firstElementChild
-      || null;
+function isElVisible(el) {
+  if (!el || !el.isConnected) return false;
+  try {
+    const st = getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden') return false;
+  } catch {}
+  const r = el.getBoundingClientRect?.();
+  return !r || (r.width > 0 && r.height > 0);
+}
+
+function findHeaderNavList() {
+  const list = document.querySelector('div.header ul.nav.nav-list, .priority-nav ul.nav.nav-list');
+  return (list && isElVisible(list)) ? list : null;
+}
+
+function clearHeaderNavButtons() {
+  document.querySelectorAll(`.${NAV_ITEM_CLASS}`).forEach(el => el.remove());
+}
+
+function syncHeaderNavButtons() {
+  const navList = findHeaderNavList();
+  if (!navList) {
+    clearHeaderNavButtons();
+    return false;
   }
+  ensureRowStyle();
+  if (navList.querySelector(`.${NAV_ITEM_CLASS}`)) return true;
+
+  const items = [
+    { key: 'announcement', label: '轉公告／日曆', title: '於同頁視窗整理公文公告、苗栗校網草稿與行事曆' },
+    { key: 'attachments', label: '整理附件', title: '檢視本公文附件並複製建議檔名' },
+    { key: 'settings', label: '小助手設定', title: '於同頁開啟個人設定、簽辦範本與本機 AI 設定' }
+  ];
+  items.forEach((item, idx) => {
+    const li = document.createElement('li');
+    li.className = `sg-btn sg-btn-default ${NAV_ITEM_CLASS}${idx === 0 ? ' speed30-nav-first' : ''}`;
+    li.dataset.speed30Nav = item.key;
+    const a = document.createElement('a');
+    a.href = 'javascript:void(0)';
+    a.textContent = item.label;
+    a.title = item.title;
+    a.onclick = e => {
+      e.preventDefault();
+      headerActionHandlers[item.key]?.();
+    };
+    li.append(a);
+    navList.append(li);
+  });
+  return true;
+}
+
+function findEditorDock() {
+  // 1. 優先緊貼右欄原站「可／閱／發／如擬／同意」詞片列正下方（零遮擋中間公文本文）
+  const chips = [...document.querySelectorAll('[data-speed-action="InsertOpinion0"]')].filter(isElVisible);
+  if (chips.length) {
+    const chipRow = chips[0].parentElement;
+    if (chipRow?.parentElement) {
+      return { anchor: chipRow, position: 'after', dock: 'aside' };
+    }
+  }
+  // 2. 次優先：右欄「發表意見」的 .comment-content 卡片正下方
+  const commentBox = [...document.querySelectorAll('.aside .comment-content, .aside .aside-mod-content .comment-tab-content')].find(isElVisible);
+  if (commentBox?.parentElement) {
+    return { anchor: commentBox, position: 'after', dock: 'aside' };
+  }
+  // 3. 退回：傳統頂部嵌入（適用於無三欄結構之舊版頁面或離線模擬站）
+  const topAnchor = document.querySelector('.desktop-title')
+    || document.querySelector('ul.nav-list')
+    || document.querySelector('.ContentEditor')
+    || document.querySelector('#detailView:not([hidden])')
+    || document.querySelector('main')
+    || document.body?.firstElementChild
+    || null;
+  if (!topAnchor) return null;
+  const pos = (topAnchor.matches('main') || topAnchor === document.body.firstElementChild) ? 'prepend' : 'before';
+  return { anchor: topAnchor, position: pos, dock: 'top' };
+}
+
+function findInlineAnchor(isEditor) {
+  if (isEditor) return findEditorDock();
   const grid = getGrid();
   if (grid) {
     const tableWrap = grid.closest('.table-scroll');
-    return tableWrap || grid;
+    return { anchor: tableWrap || grid, position: 'before', dock: 'top' };
   }
-  return document.querySelector('[data-speed-funcid="ToDoCaseHandling"]') || null;
+  const fallback = document.querySelector('[data-speed-funcid="ToDoCaseHandling"]');
+  return fallback ? { anchor: fallback, position: 'before', dock: 'top' } : null;
 }
 
-function createBarHost(mode) {
+function createBarHost(mode, dock = 'top') {
   const host = document.createElement('div');
   host.id = BAR_ID;
   host.dataset.mode = mode;
-  host.style.cssText = 'display:block;width:100%;margin:6px 0;box-sizing:border-box';
+  host.dataset.dock = dock;
+  host.style.cssText = dock === 'aside'
+    ? 'display:block;width:100%;margin:6px 0 8px;box-sizing:border-box'
+    : 'display:block;width:100%;margin:6px 0;box-sizing:border-box';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
     :host{display:block;font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
     *{box-sizing:border-box}
     .wrap{background:#ffffff;border:1px solid #d4e2f0;border-radius:6px;box-shadow:0 1px 2px rgba(44,79,133,.06);overflow:hidden}
+    :host([data-dock="aside"]) .wrap{background:#f8fafd;border-color:#d8e3ef;border-radius:4px;box-shadow:none}
     .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px}
+    :host([data-dock="aside"]) .bar{gap:5px;padding:6px 8px}
     .tag-title{font-size:12px;font-weight:700;color:#2c4f85;padding:3px 8px;background:#edf4fc;border-radius:999px;white-space:nowrap}
     .btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;border:1px solid #cddceb;background:#fff;color:#2c4f85;font:600 12.5px/1.3 inherit;cursor:pointer;white-space:nowrap}
+    :host([data-dock="aside"]) .btn{padding:3px 8px;font-size:12px}
     .btn:hover{background:#edf4fc;border-color:#2c4f85}
     .btn.primary{background:#2c4f85;border-color:#2c4f85;color:#fff}
     .btn.primary:hover{background:#223f6b}
@@ -266,6 +348,8 @@ async function renderEditorBar(host) {
   const bar = root.getElementById('bar');
   const strip = root.getElementById('confirmStrip');
   const subPanel = root.getElementById('subPanel');
+  const inAside = host.dataset.dock === 'aside';
+  const hasHeaderNav = syncHeaderNavButtons();
 
   const doc = currentDocument();
   const env = editorEnvironment();
@@ -282,6 +366,8 @@ async function renderEditorBar(host) {
   const recommended = recommendTemplates(doc.restricted ? '' : doc.subject, allTemplates, settings.role, { reviewMode });
 
   const sig = JSON.stringify({
+    dock: host.dataset.dock,
+    hasHeaderNav,
     subject: doc.subject,
     restricted: doc.restricted,
     decided: env.decided,
@@ -455,8 +541,8 @@ async function renderEditorBar(host) {
       };
       bar.append(modeBtn);
     }
-    // 直接攤開最推薦與常用的 4 顆範本按鈕（1 下直接預覽填入！）
-    const topTemplates = recommended.slice(0, 4);
+    // 右欄緊湊顯示 3 顆、頂部橫條顯示 4 顆常用推薦範本按鈕
+    const topTemplates = recommended.slice(0, inAside ? 3 : 4);
     topTemplates.forEach((tpl, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -490,44 +576,7 @@ async function renderEditorBar(host) {
     bar.append(moreBtn);
   }
 
-  const sep = document.createElement('span');
-  sep.className = 'sep';
-  bar.append(sep);
-
-  // 輔助工具：會辦、附件、轉公告、本機 AI（僅啟用時顯示）、設定
-  const csBtn = document.createElement('button');
-  csBtn.type = 'button';
-  csBtn.className = 'btn';
-  csBtn.dataset.cmd = 'countersign';
-  csBtn.textContent = '會辦';
-  csBtn.onclick = () => toggleSubPanel('countersign', box => {
-    const info = inspectCountersign();
-    const suggested = [...new Set(recommended.slice(0, 3).flatMap(t => t.countersign || []).filter(Boolean))];
-    const units = suggested.length ? suggested : COMMON_UNITS;
-    const p = document.createElement('p');
-    p.className = 'meta';
-    p.textContent = [
-      info.message,
-      info.selectedUnits.length ? `目前已選對象：${info.selectedUnits.join('、')}` : '',
-      suggested.length ? `範本建議會辦：${suggested.join('、')}` : `常見處室參考：${COMMON_UNITS.join('、')}`
-    ].filter(Boolean).join('\n');
-    const cp = document.createElement('button');
-    cp.type = 'button';
-    cp.className = 'btn';
-    cp.textContent = '複製建議會辦處室';
-    cp.onclick = async () => {
-      const ok = await copyText(units.join('、'));
-      showStripMessage(ok ? '已複製建議會辦處室；請於 SPEED30 原站人工選取並送出。' : '無法存取剪貼簿。', ok ? 'done' : '', [makeStripBtn('關閉', '', closeStrip)]);
-    };
-    box.append(p, cp);
-  });
-
-  const attBtn = document.createElement('button');
-  attBtn.type = 'button';
-  attBtn.className = 'btn';
-  attBtn.dataset.cmd = 'attachments';
-  attBtn.textContent = '附件';
-  attBtn.onclick = () => toggleSubPanel('attachments', box => {
+  const openAttachmentsPanel = () => toggleSubPanel('attachments', box => {
     if (doc.restricted) {
       const p = document.createElement('p');
       p.className = 'meta';
@@ -557,12 +606,7 @@ async function renderEditorBar(host) {
     box.append(p, cp);
   });
 
-  const convBtn = document.createElement('button');
-  convBtn.type = 'button';
-  convBtn.className = 'btn';
-  convBtn.dataset.cmd = 'announcement';
-  convBtn.textContent = '轉公告／日曆';
-  convBtn.onclick = async () => {
+  const openAnnouncementModal = async () => {
     if (doc.restricted) {
       showStripMessage('偵測到密件或限閱標記，已停止轉出草稿。', 'has-existing', [makeStripBtn('關閉', '', closeStrip)]);
       return;
@@ -582,15 +626,70 @@ async function renderEditorBar(host) {
     });
   };
 
-  bar.append(csBtn, attBtn, convBtn);
+  const openSettings = () => openWorkspaceModal({ tab: 'general', onSaved: () => { lastEditorSignature = ''; syncInlineUI(); } });
+
+  headerActionHandlers = {
+    announcement: openAnnouncementModal,
+    attachments: openAttachmentsPanel,
+    settings: openSettings
+  };
+
+  if (!inAside || !hasHeaderNav) {
+    const sep = document.createElement('span');
+    sep.className = 'sep';
+    bar.append(sep);
+
+    const csBtn = document.createElement('button');
+    csBtn.type = 'button';
+    csBtn.className = 'btn';
+    csBtn.dataset.cmd = 'countersign';
+    csBtn.textContent = '會辦';
+    csBtn.onclick = () => toggleSubPanel('countersign', box => {
+      const info = inspectCountersign();
+      const suggested = [...new Set(recommended.slice(0, 3).flatMap(t => t.countersign || []).filter(Boolean))];
+      const units = suggested.length ? suggested : COMMON_UNITS;
+      const p = document.createElement('p');
+      p.className = 'meta';
+      p.textContent = [
+        info.message,
+        info.selectedUnits.length ? `目前已選對象：${info.selectedUnits.join('、')}` : '',
+        suggested.length ? `範本建議會辦：${suggested.join('、')}` : `常見處室參考：${COMMON_UNITS.join('、')}`
+      ].filter(Boolean).join('\n');
+      const cp = document.createElement('button');
+      cp.type = 'button';
+      cp.className = 'btn';
+      cp.textContent = '複製建議會辦處室';
+      cp.onclick = async () => {
+        const ok = await copyText(units.join('、'));
+        showStripMessage(ok ? '已複製建議會辦處室；請於 SPEED30 原站人工選取並送出。' : '無法存取剪貼簿。', ok ? 'done' : '', [makeStripBtn('關閉', '', closeStrip)]);
+      };
+      box.append(p, cp);
+    });
+
+    const attBtn = document.createElement('button');
+    attBtn.type = 'button';
+    attBtn.className = 'btn';
+    attBtn.dataset.cmd = 'attachments';
+    attBtn.textContent = '附件';
+    attBtn.onclick = openAttachmentsPanel;
+
+    const convBtn = document.createElement('button');
+    convBtn.type = 'button';
+    convBtn.className = 'btn';
+    convBtn.dataset.cmd = 'announcement';
+    convBtn.textContent = '轉公告／日曆';
+    convBtn.onclick = openAnnouncementModal;
+
+    bar.append(csBtn, attBtn, convBtn);
+  }
 
   // 僅在已手動啟用本機 AI 時顯示
   if (settings.aiEnabled && !doc.restricted) {
     const aiBtn = document.createElement('button');
     aiBtn.type = 'button';
-    aiBtn.className = 'btn';
+    aiBtn.className = inAside ? 'btn primary' : 'btn';
     aiBtn.dataset.cmd = 'ai';
-    aiBtn.textContent = '本機 AI';
+    aiBtn.textContent = inAside ? '本機 AI 擬辦／核稿' : '本機 AI';
     aiBtn.onclick = () => toggleSubPanel('ai', box => {
       const taskSelect = document.createElement('select');
       for (const [k, v] of Object.entries(AI_TASKS)) taskSelect.append(new Option(v.label, k));
@@ -722,13 +821,15 @@ async function renderEditorBar(host) {
     bar.append(aiBtn);
   }
 
-  const settingsBtn = document.createElement('button');
-  settingsBtn.type = 'button';
-  settingsBtn.className = 'btn';
-  settingsBtn.dataset.cmd = 'modal:general';
-  settingsBtn.textContent = '設定';
-  settingsBtn.onclick = () => openWorkspaceModal({ tab: 'general', onSaved: () => { lastEditorSignature = ''; syncInlineUI(); } });
-  bar.append(settingsBtn);
+  if (!inAside || !hasHeaderNav) {
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'btn';
+    settingsBtn.dataset.cmd = 'modal:general';
+    settingsBtn.textContent = '設定';
+    settingsBtn.onclick = openSettings;
+    bar.append(settingsBtn);
+  }
 
   // 多個意見欄時直接於右側提供目標欄位選擇
   if (candidates.length > 1) {
@@ -747,24 +848,29 @@ export function syncInlineUI() {
   if (window !== top) return false;
   const isEditor = isEditorPage();
   const mode = isEditor ? 'editor' : 'list';
-  const anchor = findInlineAnchor(isEditor);
+  const target = findInlineAnchor(isEditor);
   let host = document.getElementById(BAR_ID);
 
-  if (!anchor || !anchor.parentElement) {
+  if (!isEditor) clearHeaderNavButtons();
+
+  if (!target?.anchor || !target.anchor.parentElement) {
     host?.remove();
+    clearHeaderNavButtons();
     lastEditorSignature = '';
     return false;
   }
 
-  if (!host || host.dataset.mode !== mode) {
+  if (!host || host.dataset.mode !== mode || host.dataset.dock !== target.dock) {
     host?.remove();
     lastEditorSignature = '';
     openSubPanelKind = '';
-    host = createBarHost(mode);
-    if (isEditor && (anchor.matches('main') || anchor === document.body.firstElementChild)) {
-      anchor.prepend(host);
+    host = createBarHost(mode, target.dock);
+    if (target.position === 'prepend') {
+      target.anchor.prepend(host);
+    } else if (target.position === 'after') {
+      target.anchor.parentElement.insertBefore(host, target.anchor.nextSibling);
     } else {
-      anchor.parentElement.insertBefore(host, anchor);
+      target.anchor.parentElement.insertBefore(host, target.anchor);
     }
   }
 
@@ -780,6 +886,7 @@ export function syncInlineUI() {
 
 export function unmountInlineUI() {
   closeSettingsModal();
+  clearHeaderNavButtons();
   document.getElementById(BAR_ID)?.remove();
   document.querySelectorAll('.speed30-due-badge,.speed30-row-secret').forEach(el => el.remove());
   document.getElementById(ROW_STYLE_ID)?.remove();

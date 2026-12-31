@@ -86,6 +86,87 @@ function inspectFrameTree(root = document, maxDepth = 5) {
   return tree;
 }
 
+function nodeSignature(el) {
+  if (!el || el.nodeType !== 1) return null;
+  const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 0, height: 0 };
+  return {
+    tag: el.tagName.toLowerCase(),
+    id: sanitizeToken(el.id, 40),
+    cls: sanitizeToken(typeof el.className === 'string' ? el.className : '', 80),
+    w: Math.round(r.width || 0),
+    h: Math.round(r.height || 0)
+  };
+}
+
+function ancestorChain(el, maxSteps = 4) {
+  const out = [];
+  let cur = el;
+  for (let i = 0; i <= maxSteps && cur && cur !== cur.ownerDocument?.body; i++) {
+    out.push(nodeSignature(cur));
+    cur = cur.parentElement;
+  }
+  return out;
+}
+
+function inspectEditorLayout(root = document) {
+  const skip = el => !el || el.closest?.('#speed30-inline-bar,#speed30-settings-modal,#speed30-helper-host,.ContentEditor');
+  const textOf = el => String(el?.textContent || '').replace(/\s+/g, '').trim();
+
+  // 1. 頂部原站功能列（存檔／關閉視窗）
+  let topBtn = null;
+  for (const el of root.querySelectorAll('a,button,li')) {
+    if (skip(el) || !isVisible(el)) continue;
+    const t = textOf(el);
+    if (t === '關閉視窗' || t === '存檔' || t === '簽辦流程圖') {
+      topBtn = el;
+      if (t === '關閉視窗') break;
+    }
+  }
+
+  // 2. 右欄意見輸入框與原站「如擬／同意」小詞片
+  let opinionEl = root.querySelector('#flow-opinion-input,#unit-opinion-input');
+  if (!opinionEl) {
+    for (const el of root.querySelectorAll('textarea,[contenteditable="true"]')) {
+      if (skip(el) || !isVisible(el)) continue;
+      const ph = String(el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '');
+      if (/意見|擬辦/.test(ph)) { opinionEl = el; break; }
+    }
+  }
+  let quickChip = null;
+  for (const el of root.querySelectorAll('a,button,span,li')) {
+    if (skip(el) || !isVisible(el)) continue;
+    const t = textOf(el);
+    if (t === '如擬' || t === '同意') {
+      quickChip = el;
+      break;
+    }
+  }
+
+  // 3. 右欄下半部「簽核意見」歷史區塊（只回傳容器標籤／class／筆數，不輸出任何意見內容）
+  let historyHeading = null;
+  let showMoreBtn = null;
+  for (const el of root.querySelectorAll('h1,h2,h3,h4,div,span,a,button')) {
+    if (skip(el) || !isVisible(el)) continue;
+    const t = textOf(el);
+    if (!historyHeading && t === '簽核意見' && el.children.length <= 2) historyHeading = el;
+    if (!showMoreBtn && (t === '...顯示全部' || t === '顯示全部')) showMoreBtn = el;
+  }
+  const historyContainer = historyHeading?.parentElement?.nextElementSibling || historyHeading?.closest?.('section,aside,div')?.parentElement || null;
+  const historyChildClasses = historyContainer
+    ? [...new Set([...historyContainer.querySelectorAll(':scope > *')].slice(0, 10).map(c => sanitizeToken(typeof c.className === 'string' ? c.className : '', 60)).filter(Boolean))]
+    : [];
+
+  return {
+    topBar: topBtn ? ancestorChain(topBtn, 3) : null,
+    opinionInput: opinionEl ? ancestorChain(opinionEl, 4) : null,
+    quickChip: quickChip ? ancestorChain(quickChip, 3) : null,
+    historyHeading: historyHeading ? ancestorChain(historyHeading, 3) : null,
+    historyShowMore: showMoreBtn ? ancestorChain(showMoreBtn, 3) : null,
+    historyChildren: historyContainer ? historyContainer.children.length : 0,
+    historyChildClasses
+  };
+}
+
 export function collectDiagnostics(root = document, { page = 'unknown' } = {}) {
   const grid = inspectGrid(root);
   const candidates = opinionCandidatesInfo(root);
@@ -174,6 +255,7 @@ export function collectDiagnostics(root = document, { page = 'unknown' } = {}) {
       departmentCount: countersign.departmentCount
     },
     actionControls,
+    layout: inspectEditorLayout(root),
     frames: root.querySelectorAll('iframe').length,
     frameTree
   };

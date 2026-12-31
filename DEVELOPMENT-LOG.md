@@ -1,5 +1,17 @@
 # 開發紀錄
 
+## v1.3.0 公文編輯頁原廠原生風三欄無縫融合 UI 改版（2026-12-31）
+
+依使用者提供之實機 `畫面3.png` 與去識別化 Editor 診斷結構（`div.header.priority-nav > ul.nav.nav-list`、`div.aside > .right-panel-wrapper`、`div[data-speed-action="InsertOpinion0..4"]`），徹底重構 Editor 畫面整合方式：
+
+1. **零遮擋雙落點原生嵌入（`content/inline-ui.js`）**
+   - 頂部原站功能列右側留白（`ul.nav.nav-list` 尾端）以原站同款 `li.sg-btn.sg-btn-default` 掛入 `轉公告／日曆`、`整理附件`、`小助手設定`，高度 33px 與樣式完全融合；離開或登出自動移除。
+   - 右欄「發表意見」區偵測可見 `InsertOpinion0` 列（或 `.aside .comment-content`），將緊湊型 `#speed30-inline-bar[data-dock="aside"]` 直接嵌在意見框正下方，中間公文閱讀區 100% 零遮擋；若遇無三欄結構之頁面自動退回傳統頂部模式。
+2. **右欄前手簽核與左欄附件讀取補強（`adapters/miaoli-speed30/document.js`）**
+   - 新增掃描 `.aside .right-panel-wrapper` 歷史簽核卡片之 `擬：…` 意見（排除自身輸入框與密件），並補強左欄 `來文附件 / 參考附件` 清單擷取。
+3. **測試、商店截圖與發佈**
+   - `tests/extension.test.mjs` 新增實機同款三欄融合版面測試，`npm test` **19 項全過**；同步以新三欄介面重拍 `store-assets/screenshot-2-editor-1280x800.png`，打包 `speed30-helper-miaoli-v1.3.0.zip` 與 `store-assets/speed30-helper-miaoli-v1.3.0-store.zip`，發佈 GitHub Release `v1.3.0`。
+
 ## v1.2.4 本機 AI 智慧自動判斷「自行擬稿／核稿把關」與單則批示帶入（2026-12-31）
 
 依使用者回饋「核稿應先看組長擬稿內容再判斷如擬或補充，且本機 AI 應自動判斷切換自行擬稿或核稿批示」，完成以下升級：

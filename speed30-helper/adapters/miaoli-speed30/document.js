@@ -224,6 +224,28 @@ export function readPriorOpinions(root = document) {
         push(line);
       }
     }
+    // 4. SPEED30 右欄（div.aside .right-panel-wrapper）下半部「簽核意見」歷史卡片
+    const rightPanels = doc.querySelectorAll('.aside .right-panel-wrapper, .aside');
+    for (const panel of rightPanels) {
+      if (!isVisible(panel)) continue;
+      for (const el of panel.querySelectorAll('div, li, p')) {
+        if (!isVisible(el)) continue;
+        if (el.closest('#speed30-inline-bar,#speed30-settings-modal,.comment-content,.comment-text-input,.aside-tab')) continue;
+        if (el.matches('input,textarea,[contenteditable="true"],button,a') || el.querySelector('input,textarea,[contenteditable="true"]')) continue;
+        const raw = text(el.innerText ?? el.textContent);
+        if (!raw || raw.length > 260) continue;
+        if (/^擬\s*[：:]\s*\S+/.test(raw) || /(?:^|\n)\s*擬(?:辦)?\s*[：:]\s*\S+/.test(raw)) {
+          // 僅取最深層文字節點，避免外層大容器重複整塊納入
+          const hasChildMatch = [...el.querySelectorAll('div,li,p')].some(c => {
+            const ct = text(c.innerText ?? c.textContent);
+            return /^擬\s*[：:]\s*\S+/.test(ct) || /(?:^|\n)\s*擬(?:辦)?\s*[：:]\s*\S+/.test(ct);
+          });
+          if (hasChildMatch) continue;
+          const m = raw.match(/(?:^|\n)\s*擬(?:辦)?\s*[：:]\s*([^\n]+)/);
+          if (m?.[1]) push(m[1].replace(/\.\.\.顯示全部|顯示全部/g, '').trim());
+        }
+      }
+    }
   }
   return results.slice(0, 5);
 }
@@ -388,6 +410,28 @@ export function readAttachments(root = document) {
         sameOriginUrl: node.tagName === 'A' ? sameOriginSpeedUrl(node, doc) : null,
         pending: false
       });
+    }
+
+    // 4. SPEED30 左側來文／參考附件列表（未包在 .doc-sub-list-item 之清單列）
+    for (const el of doc.querySelectorAll('li, div, tr')) {
+      if (!isVisible(el)) continue;
+      if (el.closest('#speed30-inline-bar,#speed30-settings-modal,.ContentEditor,.aside,.doc-sub-list-item')) continue;
+      if (el.children.length > 5) continue;
+      const raw = text(el.innerText ?? el.textContent);
+      if (!raw || raw.length > 160) continue;
+      const m = raw.match(/^(來文附件|參考附件|電子參考附件)\s+(.+)$/);
+      if (!m) continue;
+      const candidateName = m[2].trim();
+      if (candidateName && candidateName.length >= 3) {
+        const anchor = el.querySelector('a[href]');
+        push({
+          name: anchor ? (nameFromAnchor(anchor, doc) || candidateName) : candidateName,
+          kind: m[1],
+          source: 'speed30-left-panel',
+          sameOriginUrl: anchor ? sameOriginSpeedUrl(anchor, doc) : null,
+          pending: /上傳中|待上傳/.test(raw)
+        });
+      }
     }
   }
 

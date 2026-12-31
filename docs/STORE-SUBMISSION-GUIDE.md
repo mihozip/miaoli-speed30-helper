@@ -1,17 +1,17 @@
 # Microsoft Edge Add-ons（免費）與 Chrome Web Store 上架攻略
 
-> 適用版本：**v1.2.4**｜開發者：**苗栗縣永貞國小彭智標開發**  
+> 適用版本：**v1.3.0**｜開發者：**苗栗縣永貞國小彭智標開發**  
 > 上架後老師只需**點擊一個網址 → 按「取得／加到 Chrome」**即可完成安裝，**完全免開開發人員模式、免解壓縮，且日後新版本會自動背景更新**。
 
 ---
 
 ## 一、已備妥的上架素材（全部位於 `store-assets/`）
 
-> **⚠️ 最重要提醒**：商店上傳必須使用 **`store-assets/speed30-helper-miaoli-v1.2.4-store.zip`**（`manifest.json` 位於壓縮包最頂層）；**不可**上傳根目錄給本機解壓用的 `speed30-helper-miaoli-v1.2.4.zip`。
+> **⚠️ 最重要提醒**：商店上傳必須使用 **`store-assets/speed30-helper-miaoli-v1.3.0-store.zip`**（`manifest.json` 位於壓縮包最頂層）；**不可**上傳根目錄給本機解壓用的 `speed30-helper-miaoli-v1.3.0.zip`。
 
 | 檔案路徑 | 規格 | 用途 |
 | --- | --- | --- |
-| `store-assets/speed30-helper-miaoli-v1.2.4-store.zip` | Manifest V3 ZIP（根目錄含 `manifest.json`） | Edge Add-ons 與 Chrome Web Store 上傳套件 |
+| `store-assets/speed30-helper-miaoli-v1.3.0-store.zip` | Manifest V3 ZIP（根目錄含 `manifest.json`） | Edge Add-ons 與 Chrome Web Store 上傳套件 |
 | `store-assets/icon-128.png` | `128 × 128` PNG | Chrome Web Store 圖示 |
 | `store-assets/icon-300.png` | `300 × 300` PNG | Microsoft Edge Add-ons 商店 Logo（必填） |
 | `store-assets/promo-small-440x280.png` | `440 × 280` PNG | Edge 與 Chrome 小型宣傳圖塊 |
@@ -35,7 +35,7 @@ node tools/generate-store-assets.mjs
 1. 前往微軟合作夥伴中心註冊免費擴充功能開發者帳號：  
    `https://partner.microsoft.com/dashboard/microsoftedge/overview`（使用一般 Microsoft 個人帳號即可，選「Individual / 個人開發者」）。
 2. 點選 **「Create new extension（建立新擴充功能）」**。
-3. 在 **Packages（套件）** 上傳 **`store-assets/speed30-helper-miaoli-v1.2.4-store.zip`**。
+3. 在 **Packages（套件）** 上傳 **`store-assets/speed30-helper-miaoli-v1.3.0-store.zip`**。
 4. 在 **Availability（可用性）** 選擇：
    - **Public（公開）**：全縣老師都能搜尋或點連結直接安裝（推薦）。
    - 或 **Hidden（隱藏）**：只有拿到商店網址的老師才能安裝。
@@ -51,7 +51,7 @@ node tools/generate-store-assets.mjs
 
 1. 前往 Chrome Web Store 開發者後台：  
    `https://chrome.google.com/webstore/devconsole`（首次使用 Google 帳號需繳交一次性註冊費 USD $5，約台幣 160 元）。
-2. 點選 **「新增項目（New Item）」**，上傳 **`store-assets/speed30-helper-miaoli-v1.2.4-store.zip`**。
+2. 點選 **「新增項目（New Item）」**，上傳 **`store-assets/speed30-helper-miaoli-v1.3.0-store.zip`**。
 3. 在 **商店資訊（Store listing）** 填入下方文案、分類選 **「生產力工具（Productivity）」**，上傳 `icon-128.png`、`promo-small-440x280.png` 與 4 張 `1280×800` 截圖。
 4. 在 **隱私權實務（Privacy practices）** 逐欄貼上下方「單一用途說明」「權限用途理由」「Remote Code 選 No」「資料使用全不收集」與隱私權政策 URL。
 5. 在 **發佈設定（Distribution）** 可選 **「公開（Public）」** 或 **「不公開（Unlisted，僅限持有網址的人安裝）」**。
