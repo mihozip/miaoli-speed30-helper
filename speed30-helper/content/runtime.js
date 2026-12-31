@@ -1,4 +1,5 @@
-import {pageState} from './page-detector.js';
+import {opinionField} from '../adapters/miaoli-speed30/editor.js';
+import {pageState,isEditorPage} from './page-detector.js';
 import {readGrid,getGrid,inspectGrid} from '../adapters/miaoli-speed30/grid.js';
 import {openDocument} from '../adapters/miaoli-speed30/workflow.js';
 import {mountToolbar} from './toolbar.js';
@@ -14,18 +15,23 @@ function update(){
     const docs=readGrid();const signature=JSON.stringify(docs);
     if(signature!==lastSignature){lastSignature=signature;chrome.runtime.sendMessage({type:'SPEED30_DOCUMENTS',items:docs}).catch(()=>{});}
   }
-  if(state==='list'||state==='document'||state==='authenticated')mountToolbar(state);
+  if(isEditorPage())mountToolbar();
+  else document.getElementById('speed30-helper-host')?.remove();
   lastState=state;
 }
-function schedule(){clearTimeout(timer);timer=setTimeout(update,250);}
-const observer=new MutationObserver(schedule);observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
+function schedule(){
+  if(timer===null)timer=setTimeout(()=>{timer=null;update();},200);
+}
+const observer=new MutationObserver(schedule);observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+window.navigation?.addEventListener('currententrychange',schedule);
+window.addEventListener('popstate',schedule);
 update();
 chrome.runtime.onMessage.addListener((msg,_sender,respond)=>{
   if(msg?.type==='SPEED30_READ_VISIBLE_GRID'){
     const items=readGrid();if(items!==null)respond({ok:true,items});return;
   }
   if(msg?.type==='SPEED30_DIAGNOSTICS'){
-    const grid=inspectGrid();if(grid.found||pageState()==='document')respond({ok:true,page:pageState(),grid,editor:{opinionCandidate:pageState()==='document',textareas:document.querySelectorAll('textarea').length,contentEditable:document.querySelectorAll('[contenteditable="true"]').length,hasTxtMemo:!!document.querySelector('#txtMemo'),hasInputElem:!!document.querySelector('#input_elem')},frames:document.querySelectorAll('iframe').length});return;
+    const grid=inspectGrid();if(grid.found||isEditorPage())respond({ok:true,page:isEditorPage()?'editor':pageState(),grid,editor:{opinionCandidate:!!opinionField(),textareas:document.querySelectorAll('textarea').length,contentEditable:document.querySelectorAll('[contenteditable="true"]').length,hasTxtMemo:!!document.querySelector('#txtMemo'),hasInputElem:!!document.querySelector('#input_elem')},frames:document.querySelectorAll('iframe').length});return;
   }
   if(msg?.type!=='SPEED30_OPEN_VISIBLE_ITEM')return;
   const grid=getGrid(),docs=readGrid(),rows=[...(grid?.querySelectorAll('.k-grid-content tbody > tr, tbody > tr')||[])].filter(r=>!r.classList.contains('k-grouping-row')&&!r.classList.contains('k-detail-row'));

@@ -3,7 +3,7 @@ import {opinionField,fillOpinion} from '../adapters/miaoli-speed30/editor.js';
 import {loadTemplates,saveTemplates,recommendTemplates} from '../modules/templates/templates.js';
 import {getSettings} from '../shared/storage.js';
 import {attachmentNames as rename} from '../modules/attachments/naming.js';
-export function mountToolbar(state){
+export function mountToolbar(){
   if(document.getElementById('speed30-helper-host'))return;
   const host=document.createElement('div');host.id='speed30-helper-host';host.style.cssText='position:fixed;right:12px;bottom:12px;z-index:2147483640';
   const root=host.attachShadow({mode:'open'});

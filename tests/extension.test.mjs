@@ -23,6 +23,27 @@ test('未封裝擴充功能實際載入及 Popup／設定頁',async()=>{
     await page.locator('#role').selectOption('資訊組長');await page.locator('#saveSettings').click();
     const settings=await page.evaluate(()=>chrome.storage.local.get('speed30Settings'));
     assert.equal(settings.speed30Settings.role,'資訊組長');
+    const site='https://od30.miaoli.gov.tw/SPEED30/';
+    await page.route(site+'**',route=>route.fulfill({contentType:'text/html',body:
+      route.request().url().endsWith('/Memo')?'<textarea name="Opinion"></textarea>':'<main></main>'}));
+    await page.goto(site+'SUPERDESK/SUPERDESK/Editor/?mock=1');
+    const host=page.locator('#speed30-helper-host');
+    await host.waitFor({timeout:5000});
+    await page.evaluate(url=>{
+      const frame=document.createElement('iframe');
+      frame.src=url;
+      document.body.append(frame);
+    },site+'Memo');
+    const note=page.frameLocator('iframe').locator('textarea');
+    await note.waitFor();
+    await host.locator('#toggle').click();
+    page.once('dialog',dialog=>dialog.accept());
+    await host.locator('[data-action="quick"]').click();
+    await page.frames()[1].waitForFunction(()=>document.querySelector('textarea').value.length>0,null,{timeout:3000});
+    assert.equal(await note.inputValue(),'擬閱後存查。');
+    assert.equal(await page.frameLocator('iframe').locator('#speed30-helper-host').count(),0);
+    await page.evaluate(url=>history.pushState(null,'',url),site+'Home/');
+    await host.waitFor({state:'detached',timeout:3000});
     await page.close();
   }finally{await context.close();}
 });

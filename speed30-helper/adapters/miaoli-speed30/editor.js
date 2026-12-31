@@ -1,14 +1,27 @@
 import {SELECTORS} from './selectors.js';
-function visible(field){return !!field&&!field.closest('[hidden]')&&field.getClientRects().length>0;}
+function visible(field){return !!field&&!field.closest('[hidden],[inert]')&&field.getClientRects().length>0&&getComputedStyle(field).visibility==='visible';}
 export function opinionField(root=document){
-  const explicit=SELECTORS.opinion.map(selector=>root.querySelector(selector)).find(visible);
-  if(explicit)return explicit;
+  const fields=opinionCandidates(root);
+  return fields.size===1?[...fields][0]:null;
+}
+function opinionCandidates(root){
+  const candidates=new Set();
+  function add(field){
+    if(field?.matches('textarea,[contenteditable="true"]')&&visible(field)&&!field.disabled&&!field.readOnly)candidates.add(field);
+  }
+  for(const field of root.querySelectorAll(SELECTORS.opinion.join(',')))add(field);
   for(const label of root.querySelectorAll('label')){
     if(!/擬辦|簽辦意見|便簽/.test(label.textContent||''))continue;
     const field=label.htmlFor?root.getElementById(label.htmlFor):label.querySelector('textarea,[contenteditable="true"]')||label.parentElement?.querySelector('textarea,[contenteditable="true"]');
-    if(visible(field))return field;
+    add(field);
   }
-  return null;
+  for(const frame of root.querySelectorAll('iframe')){
+    if(!visible(frame))continue;
+    const child=frame.contentDocument;
+    if(!child?.location.pathname.startsWith('/SPEED30/'))continue;
+    for(const field of opinionCandidates(child))candidates.add(field);
+  }
+  return candidates;
 }
 export function getOpinion(field){return field?.isContentEditable?field.textContent:field?.value;}
 export function fillOpinion(field,value,{confirm=globalThis.confirm}={}){
