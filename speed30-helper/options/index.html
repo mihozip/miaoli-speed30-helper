@@ -26,12 +26,13 @@
 
   <section class="card">
     <h2 id="versionHeading">版本與更新</h2>
+    <div class="row"><label for="autoUpdateNotice">自動提醒新版本（每日最多檢查一次公開版本號，不傳送公文資料）</label><input id="autoUpdateNotice" type="checkbox"></div>
     <div class="toolbar">
       <button id="checkUpdate" type="button" class="secondary">檢查版本更新</button>
       <button id="downloadUpdate" type="button" hidden>下載新版安裝包（ZIP）</button>
       <button id="openRelease" type="button" class="secondary" hidden>開啟更新頁面</button>
     </div>
-    <p id="updateStatus" role="status">僅於手動點擊時查詢 GitHub 最新版號，不傳送任何公文資料。</p>
+    <p id="updateStatus" role="status">可隨時手動檢查，或保持勾選每日自動提醒。</p>
   </section>
 
   <section class="card">

@@ -3,14 +3,76 @@ import {backgroundTodoProbe} from './probe.js';
 import {
   recordCheck, todayStatus, setDocuments, getDocuments, getSettings, setSettings, getLocalAiToken, setLocalAiToken,
   setConverterDraft, setPendingOpinionDraft, getPendingOpinionDraft, clearPendingOpinionDraft,
-  setSchoolWebDraft, getSchoolWebDraft, clearSchoolWebDraft, clearDocuments
+  setSchoolWebDraft, getSchoolWebDraft, clearSchoolWebDraft, clearDocuments, getUpdateState, setUpdateState
 } from '../shared/storage.js';
 import {createProvider, LocalProvider} from '../modules/ai/provider.js';
 import {BASE, SCHOOLWEB_BASE} from '../shared/constants.js';
 import {SCHOOLWEB_PERMISSION_PATTERN, SCHOOLWEB_NEWS_URL, safeHttpUrl} from '../modules/announcement/schoolweb.js';
-import {checkLatestRelease, isAllowedReleaseUrl, RELEASES_PAGE_URL} from '../modules/update/checker.js';
+import {checkLatestRelease, compareVersions, isAllowedReleaseUrl, RELEASES_PAGE_URL} from '../modules/update/checker.js';
 
 const SCHOOLWEB_SCRIPT_ID = 'miaoli-schoolweb-news';
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+async function applyUpdateBadge(state, currentVersion) {
+  if (!chrome.action?.setBadgeText) return;
+  const hasActiveUpdate = Boolean(
+    state?.hasUpdate
+    && state.latestVersion
+    && compareVersions(state.latestVersion, currentVersion) > 0
+    && state.dismissedVersion !== state.latestVersion
+  );
+  try {
+    await chrome.action.setBadgeText({ text: hasActiveUpdate ? 'NEW' : '' });
+    if (hasActiveUpdate) await chrome.action.setBadgeBackgroundColor({ color: '#16a34a' });
+  } catch {}
+}
+
+async function runUpdateCheck({ force = false, notify = false } = {}) {
+  const currentVersion = chrome.runtime.getManifest?.().version || '0.0.0';
+  const [settings, prev] = await Promise.all([getSettings(), getUpdateState()]);
+  if (!force && settings.autoUpdateNotice === false) {
+    await applyUpdateBadge({ ...prev, hasUpdate: false }, currentVersion);
+    return { ok: true, skipped: true, currentVersion, ...prev, hasUpdate: false };
+  }
+  if (!force && prev.checkedAt && Date.now() - prev.checkedAt < UPDATE_CHECK_INTERVAL_MS) {
+    const stillHasUpdate = Boolean(prev.latestVersion && compareVersions(prev.latestVersion, currentVersion) > 0);
+    const cached = { ...prev, currentVersion, hasUpdate: stillHasUpdate, ok: true };
+    await applyUpdateBadge(cached, currentVersion);
+    return cached;
+  }
+  const result = await checkLatestRelease({ currentVersion });
+  if (!result.ok) {
+    if (!force) await setUpdateState({ checkedAt: Date.now() });
+    return result;
+  }
+  const next = await setUpdateState({
+    checkedAt: Date.now(),
+    latestVersion: result.latestVersion,
+    hasUpdate: result.hasUpdate,
+    downloadUrl: result.downloadUrl || '',
+    releaseUrl: result.releaseUrl || RELEASES_PAGE_URL,
+    downloadName: result.downloadName || '',
+    title: result.title || ''
+  });
+  await applyUpdateBadge(next, currentVersion);
+  if (
+    notify
+    && settings.autoUpdateNotice !== false
+    && result.hasUpdate
+    && result.latestVersion !== prev.notifiedVersion
+    && result.latestVersion !== prev.dismissedVersion
+  ) {
+    await setUpdateState({ notifiedVersion: result.latestVersion });
+    chrome.notifications?.create(`speed30-update-${result.latestVersion}`, {
+      type: 'basic',
+      iconUrl: 'assets/icon128.png',
+      title: `公文小助手有新版本 v${result.latestVersion}`,
+      message: `目前為 v${currentVersion}。點擊此通知前往下載新版安裝包（設定與自訂範本都會保留）。`,
+      priority: 1
+    }).catch(() => {});
+  }
+  return { ...result, dismissedVersion: next.dismissedVersion || '' };
+}
 
 async function hasSchoolWebPermission() {
   if (!chrome.permissions?.contains) return false;
@@ -53,10 +115,13 @@ async function syncSchoolWebScriptRegistration() {
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureAlarms();
   await syncSchoolWebScriptRegistration();
+  const currentVersion = chrome.runtime.getManifest?.().version || '0.0.0';
+  await applyUpdateBadge(await getUpdateState(), currentVersion);
 });
 chrome.runtime.onStartup.addListener(async () => {
   await ensureAlarms();
   await syncSchoolWebScriptRegistration();
+  runUpdateCheck({ force: false, notify: true }).catch(() => {});
   const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
   if (m >= 720) await notifyIfMissed('morning', now);
   if (m >= 960) await notifyIfMissed('afternoon', now);
@@ -66,8 +131,17 @@ chrome.permissions?.onRemoved?.addListener(() => { syncSchoolWebScriptRegistrati
 chrome.alarms.onAlarm.addListener(a => {
   if (a.name === 'speed30-morning-reminder') notifyIfMissed('morning');
   if (a.name === 'speed30-afternoon-reminder') notifyIfMissed('afternoon');
+  if (a.name === 'speed30-update-check') runUpdateCheck({ force: false, notify: true }).catch(() => {});
 });
-chrome.notifications.onClicked.addListener(() => chrome.tabs.create({ url: `${BASE}/SPEED30/` }));
+chrome.notifications.onClicked.addListener(async id => {
+  if (String(id || '').startsWith('speed30-update-')) {
+    const state = await getUpdateState();
+    const target = isAllowedReleaseUrl(state.releaseUrl) ? state.releaseUrl : RELEASES_PAGE_URL;
+    await chrome.tabs.create({ url: target });
+    return;
+  }
+  await chrome.tabs.create({ url: `${BASE}/SPEED30/` });
+});
 
 function sanitizeDraft(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -207,9 +281,29 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       }
       case 'CHECK_UPDATE': {
         if (!isAllowedAiSender(sender)) throw Error('來源不符');
-        const currentVersion = chrome.runtime.getManifest?.().version || '0.0.0';
-        const result = await checkLatestRelease({ currentVersion });
+        const result = await runUpdateCheck({ force: true, notify: false });
         return { ok: true, result };
+      }
+      case 'GET_UPDATE_STATUS': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        const currentVersion = chrome.runtime.getManifest?.().version || '0.0.0';
+        const [settings, state] = await Promise.all([getSettings(), getUpdateState()]);
+        const hasUpdate = Boolean(
+          settings.autoUpdateNotice !== false
+          && state.latestVersion
+          && compareVersions(state.latestVersion, currentVersion) > 0
+          && state.dismissedVersion !== state.latestVersion
+        );
+        await applyUpdateBadge({ ...state, hasUpdate }, currentVersion);
+        return { ok: true, result: { ...state, currentVersion, hasUpdate, autoUpdateNotice: settings.autoUpdateNotice !== false } };
+      }
+      case 'DISMISS_UPDATE_NOTICE': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        const ver = String(msg.version || '').trim().slice(0, 30);
+        if (ver) await setUpdateState({ dismissedVersion: ver });
+        const currentVersion = chrome.runtime.getManifest?.().version || '0.0.0';
+        await applyUpdateBadge(await getUpdateState(), currentVersion);
+        return { ok: true };
       }
       case 'OPEN_RELEASE_URL': {
         if (!isAllowedAiSender(sender)) throw Error('來源不符');

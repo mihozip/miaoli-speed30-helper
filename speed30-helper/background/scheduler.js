@@ -2,9 +2,12 @@ import {dateKey,minuteOfDay,isWeekday} from '../shared/utils.js';
 import {LOG_KEY,NOTIFY_KEY} from '../shared/constants.js';
 export function nextLocal(hour,now=new Date()) {const d=new Date(now);d.setHours(hour,0,0,0);if(d<=now)d.setDate(d.getDate()+1);return d.getTime();}
 export async function ensureAlarms() {
-  await chrome.alarms.clear('speed30-morning-reminder'); await chrome.alarms.clear('speed30-afternoon-reminder');
+  await chrome.alarms.clear('speed30-morning-reminder');
+  await chrome.alarms.clear('speed30-afternoon-reminder');
+  await chrome.alarms.clear('speed30-update-check');
   chrome.alarms.create('speed30-morning-reminder',{when:nextLocal(12),periodInMinutes:1440});
   chrome.alarms.create('speed30-afternoon-reminder',{when:nextLocal(16),periodInMinutes:1440});
+  chrome.alarms.create('speed30-update-check',{delayInMinutes:5,periodInMinutes:1440});
 }
 export async function notifyIfMissed(period,now=new Date()) {
   if(!isWeekday(now))return false;

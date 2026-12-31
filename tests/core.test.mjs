@@ -77,8 +77,12 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.2.1');
+  assert.equal(m.version, '1.2.2');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
+  assert.deepEqual(Object.keys(m.icons).sort(), ['128', '16', '32', '48']);
+  for (const rel of Object.values(m.icons)) {
+    assert(readFileSync(`speed30-helper/${rel}`).byteLength > 100);
+  }
   assert.deepEqual(m.host_permissions, ['https://od30.miaoli.gov.tw/SPEED30/*']);
   assert.deepEqual(m.optional_host_permissions, ['http://127.0.0.1/*', 'http://localhost/*', 'https://ssin.mlc.edu.tw/*']);
   assert(m.permissions.includes('scripting'));

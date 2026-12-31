@@ -1,6 +1,6 @@
 import {
   LOG_KEY, CACHE_KEY, CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY,
-  SCHOOLWEB_DRAFT_KEY, LOCAL_AI_TOKEN_KEY, SETTINGS_KEY, TEMPLATE_KEY
+  SCHOOLWEB_DRAFT_KEY, UPDATE_STATE_KEY, LOCAL_AI_TOKEN_KEY, SETTINGS_KEY, TEMPLATE_KEY
 } from './constants.js';
 import {dateKey, periodOf, isWeekday} from './utils.js';
 
@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   role: '文書人員',
   panelSide: 'center',
   schoolWebEnabled: false,
+  autoUpdateNotice: true,
   aiEnabled: false,
   aiProtocol: 'ollama',
   aiEndpoint: 'http://127.0.0.1:11434',
@@ -85,10 +86,21 @@ export async function getSettings() {
   const o = await chrome.storage.local.get(SETTINGS_KEY);
   return { ...DEFAULT_SETTINGS, ...(o[SETTINGS_KEY] || {}) };
 }
+export async function getUpdateState() {
+  const o = await chrome.storage.local.get(UPDATE_STATE_KEY);
+  return o[UPDATE_STATE_KEY] || { checkedAt: 0, latestVersion: '', hasUpdate: false, downloadUrl: '', releaseUrl: '', notifiedVersion: '', dismissedVersion: '' };
+}
+export async function setUpdateState(patch) {
+  const current = await getUpdateState();
+  const next = { ...current, ...patch };
+  await chrome.storage.local.set({ [UPDATE_STATE_KEY]: next });
+  return next;
+}
 export async function setSettings(value) {
   const current = await getSettings();
   const next = { ...current, ...value };
   next.schoolWebEnabled = !!next.schoolWebEnabled;
+  next.autoUpdateNotice = next.autoUpdateNotice !== false;
   next.aiEnabled = !!next.aiEnabled;
   next.aiProtocol = next.aiProtocol === 'openai-local' ? 'openai-local' : 'ollama';
   next.aiEndpoint = String(next.aiEndpoint || DEFAULT_SETTINGS.aiEndpoint).trim().slice(0, 200);

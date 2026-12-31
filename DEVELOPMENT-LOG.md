@@ -1,5 +1,19 @@
 # 開發紀錄
 
+## v1.2.2 苗栗石虎油桐花專屬圖示與每日自動更新通知（2026-12-31）
+
+依使用者回饋「已安裝舊版如何通知更新，並更換與苗栗相關之 ICON」，完成以下升級：
+
+1. **苗栗專屬圖示全套換裝（`speed30-helper/assets/icon16|32|48|128.png`、`tools/build-icons.mjs`）**
+   - 設計苗栗石虎抱公文紙、五瓣白油桐花與山城層巒意象之圓角扁平圖示，自動精準去白邊並輸出 `16/32/48/128/300/512` 透明底 PNG，同步更新 `manifest.json`（`icons` 與 `action.default_icon`）及 `store-assets/` 商店素材。
+2. **低干擾每日自動更新提醒（`background/scheduler.js`、`background/service-worker.js`、`content/inline-ui.js`、`popup/popup.js`、`content/settings-modal.js`、`options/`）**
+   - 新增每日一次（24 小時節流）唯讀 GitHub 公開版本檢查；有新版時顯示工具列綠色 `NEW` 角標、同版本僅發送一次桌面通知（點通知直開官方更新頁）、並於清單工具條下方顯示可略過之柔和更新橫幅；使用者可隨時於設定關閉自動提醒。
+   - 同步更新 `PRIVACY.md`（清楚揭露每日公開版本檢查與關閉選項）與 `docs/STORE-SUBMISSION-GUIDE.md` 至 v1.2.2。
+
+**測試與發佈**
+- `npm test` **19 項全部通過、0 失敗**（新增多尺寸圖示檢核、模擬新版橫幅自動顯示與一鍵略過測試）。
+- 打包 `speed30-helper-miaoli-v1.2.2.zip`（本機解壓用）與 `store-assets/speed30-helper-miaoli-v1.2.2-store.zip`（Edge／Chrome 商店專用），並發佈 GitHub Release `v1.2.2`。
+
 ## v1.2.1 前端版本更新檢查按鈕與 Windows 一鍵下載更新工具（2026-12-31）
 
 依使用者回饋「針對資訊能力較弱的老師提供更方便安裝方式，並於前端提供版本更新按鈕」，實作以下功能：

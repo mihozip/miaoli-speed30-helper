@@ -125,6 +125,30 @@ if (ver && el('versionLine')) {
 }
 let latestDownloadUrl = '';
 let latestReleaseUrl = '';
+function renderUpdateInfo(info, { silent = false } = {}) {
+  const dlBtn = el('downloadUpdate');
+  const relBtn = el('openRelease');
+  const statusEl = el('updateStatus');
+  if (!info || !statusEl) return;
+  latestReleaseUrl = info.releaseUrl || '';
+  latestDownloadUrl = info.downloadUrl || '';
+  if (info.hasUpdate && info.latestVersion) {
+    statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）。下載 ZIP 解壓覆蓋原資料夾（或執行一鍵更新工具），再到擴充功能管理頁點「重新載入 ↻」即可完成，原有設定與範本都會保留。`;
+    if (latestDownloadUrl) {
+      dlBtn.textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
+      dlBtn.hidden = false;
+    }
+    relBtn.textContent = '查看更新說明';
+    relBtn.hidden = false;
+  } else if (!silent) {
+    statusEl.textContent = `目前已是最新版本（v${info.currentVersion}），無需更新。`;
+    relBtn.textContent = '查看版本紀錄';
+    relBtn.hidden = false;
+  }
+}
+message('GET_UPDATE_STATUS').then(res => {
+  if (res?.ok && res.result?.hasUpdate) renderUpdateInfo(res.result, { silent: true });
+}).catch(() => {});
 el('checkUpdate')?.addEventListener('click', async () => {
   const btn = el('checkUpdate');
   const dlBtn = el('downloadUpdate');
@@ -138,27 +162,14 @@ el('checkUpdate')?.addEventListener('click', async () => {
     const res = await message('CHECK_UPDATE');
     const info = res?.result;
     if (!res?.ok || !info) throw Error(res?.error || '無法取得版本資訊');
-    latestReleaseUrl = info.releaseUrl || '';
-    latestDownloadUrl = info.downloadUrl || '';
     if (!info.ok) {
+      latestReleaseUrl = info.releaseUrl || '';
       statusEl.textContent = info.error || '檢查更新失敗。';
       relBtn.textContent = '手動前往更新頁';
       relBtn.hidden = false;
       return;
     }
-    if (info.hasUpdate) {
-      statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）。下載 ZIP 解壓覆蓋原資料夾（或執行一鍵更新工具），再到擴充功能管理頁點「重新載入 ↻」即可完成，原有設定與範本都會保留。`;
-      if (latestDownloadUrl) {
-        dlBtn.textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
-        dlBtn.hidden = false;
-      }
-      relBtn.textContent = '查看更新說明';
-      relBtn.hidden = false;
-    } else {
-      statusEl.textContent = `目前已是最新版本（v${info.currentVersion}），無需更新。`;
-      relBtn.textContent = '查看版本紀錄';
-      relBtn.hidden = false;
-    }
+    renderUpdateInfo(info, { silent: false });
   } catch (e) {
     statusEl.textContent = `檢查失敗：${e.message || e}`;
     relBtn.textContent = '手動前往更新頁';

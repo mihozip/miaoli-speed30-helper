@@ -26,7 +26,7 @@
 1. **苗栗縣 SPEED30 公文系統（`https://od30.miaoli.gov.tw/SPEED30/*`）**：提供清單到期標註、Editor 擬辦草稿填入與同頁輔助工具。
 2. **苗栗縣學校集中化網站（`https://ssin.mlc.edu.tw/*`，預設關閉，選配按需授權）**：僅在使用者主動授權後，於「新增消息」頁協助帶入暫存公告草稿，不碰登入、驗證碼或送出按鈕。
 3. **本機 AI 端點（`http://127.0.0.1/*`、`http://localhost/*`，預設關閉，選配按需授權）**：僅限使用者本機電腦執行的模型服務（如 Ollama／LM Studio），嚴格封鎖外部雲端 AI 網域；送出前先執行本機去識別化遮罩並經人工確認。
-4. **手動檢查版本更新（`https://api.github.com/repos/mihozip/miaoli-speed30-helper/releases/latest`）**：僅在使用者手動點擊「檢查版本更新」按鈕時發送唯讀 `GET`（不帶 Cookie、不附帶任何公文或個人資料），以確認是否有新版。
+4. **公開版本更新檢查（`https://api.github.com/repos/mihozip/miaoli-speed30-helper/releases/latest`）**：於使用者點擊「檢查版本更新」或開啟「自動提醒新版本（預設開啟，每日最多檢查一次，可隨時於設定關閉）」時，僅發送唯讀 `GET`（不帶 Cookie、不附帶任何公文或個人資料），以確認是否有新版。
 
 ### 5. 本機檔案處理
 在「轉公告／整理 ZIP」功能中匯入的 PDF、公文 ZIP 壓縮包、ODT/ODS/ODP 與圖片，皆於您電腦的瀏覽器記憶體內純本機解壓與預覽，**絕不上傳至任何外部伺服器**，關閉視窗即釋放記憶體。
@@ -47,6 +47,6 @@ https://github.com/mihozip/miaoli-speed30-helper/issues
 - **Restricted Host Scope & Optional Permissions**:
   - Required host permission is strictly limited to `https://od30.miaoli.gov.tw/SPEED30/*` (Miaoli County Government official document portal for public schools).
   - Optional host permissions (`https://ssin.mlc.edu.tw/*`, `http://127.0.0.1/*`, `http://localhost/*`) are disabled by default and requested only when explicitly enabled by the user.
-  - Manual update check sends an unauthenticated, cookie-free read-only `GET` request to the public GitHub Releases API only when clicked by the user.
+  - Optional daily / manual update check sends an unauthenticated, cookie-free read-only `GET` request (at most once per 24 hours, toggleable in Settings) to the public GitHub Releases API to detect new versions.
 - **Human-in-the-Loop**: The extension never bypasses login/CAPTCHA and never auto-submits approvals, archives, or public school website announcements. All official submissions require manual confirmation.
 - **Contact / Source Code**: https://github.com/mihozip/miaoli-speed30-helper

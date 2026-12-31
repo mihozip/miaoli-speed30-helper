@@ -98,6 +98,9 @@ function createBarHost(mode) {
     #confirmStrip.has-existing{background:#fffbeb;border-top-color:#f6d379}
     #confirmStrip.done{background:#f0fdf4;border-top-color:#bbf7d0}
     #confirmStrip[hidden]{display:none}
+    #updateBanner{padding:6px 12px;background:#ecfdf5;border-top:1px solid #a7f3d0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:#065f46}
+    #updateBanner[hidden]{display:none}
+    #updateBanner .u-text{flex:1;min-width:200px;font-weight:600}
     .strip-text{flex:1;min-width:220px;line-height:1.45;white-space:pre-wrap;color:#14283b}
     .strip-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
     #subPanel{padding:10px 12px;background:#f8fbff;border-top:1px solid #d4e2f0;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
@@ -122,10 +125,43 @@ function createBarHost(mode) {
   </style>
   <div class="wrap">
     <div class="bar" id="bar" role="toolbar" aria-label="SPEED30 公文小助手工具列"></div>
+    <div id="updateBanner" hidden role="status"></div>
     <div id="confirmStrip" hidden role="status"></div>
     <div id="subPanel" hidden></div>
   </div>`;
   return host;
+}
+
+async function renderUpdateBanner(host) {
+  const banner = host?.shadowRoot?.getElementById('updateBanner');
+  if (!banner) return;
+  const res = await sendRuntime({ type: 'GET_UPDATE_STATUS' });
+  const info = res?.ok ? res.result : null;
+  if (!info?.hasUpdate || !info.latestVersion) {
+    banner.hidden = true;
+    banner.replaceChildren();
+    return;
+  }
+  banner.replaceChildren();
+  const text = document.createElement('span');
+  text.className = 'u-text';
+  text.textContent = `發現公文小助手新版本 v${info.latestVersion}（目前 v${info.currentVersion}）`;
+  const dlBtn = document.createElement('button');
+  dlBtn.type = 'button';
+  dlBtn.className = 'btn primary';
+  dlBtn.textContent = info.downloadUrl ? `下載 v${info.latestVersion} 安裝包` : '前往更新頁';
+  dlBtn.onclick = () => sendRuntime({ type: 'OPEN_RELEASE_URL', url: info.downloadUrl || info.releaseUrl });
+  const dismissBtn = document.createElement('button');
+  dismissBtn.type = 'button';
+  dismissBtn.className = 'btn';
+  dismissBtn.textContent = '略過此版';
+  dismissBtn.onclick = async () => {
+    await sendRuntime({ type: 'DISMISS_UPDATE_NOTICE', version: info.latestVersion });
+    banner.hidden = true;
+    banner.replaceChildren();
+  };
+  banner.append(text, dlBtn, dismissBtn);
+  banner.hidden = false;
 }
 
 function decorateListRows(docs) {
@@ -210,6 +246,7 @@ function renderListBar(host, docs) {
     ? `本頁 ${docs.length} 筆${urgentCount ? `｜急件 ${urgentCount} 筆` : ''}`
     : '公文小助手就緒';
   bar.append(spacer, hint);
+  renderUpdateBanner(host).catch(() => {});
 }
 
 async function renderEditorBar(host) {

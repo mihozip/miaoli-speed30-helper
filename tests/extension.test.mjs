@@ -18,7 +18,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/popup/index.html`);
     await page.locator('#todoCount').waitFor();
-    assert.match(await page.locator('#versionLine').textContent(), /v1\.2\.1/);
+    assert.match(await page.locator('#versionLine').textContent(), /v1\.2\.2/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#todoCount').textContent(), '尚未支援');
     assert.equal(await page.locator('#morning').textContent(), '尚未檢查');
@@ -48,8 +48,22 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/options/index.html`);
     await page.locator('#templateList option').first().waitFor();
-    assert.match(await page.locator('#versionHeading').textContent(), /v1\.2\.1/);
+    assert.match(await page.locator('#versionHeading').textContent(), /v1\.2\.2/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
+    assert.equal(await page.locator('#autoUpdateNotice').isChecked(), true);
+
+    // 模擬已偵測到新版本 v9.9.9，驗證清單頁自動出現更新橫幅且可略過
+    await page.evaluate(() => chrome.storage.local.set({
+      speed30UpdateState: {
+        checkedAt: Date.now(),
+        latestVersion: '9.9.9',
+        hasUpdate: true,
+        downloadUrl: 'https://github.com/mihozip/miaoli-speed30-helper/releases/download/v9.9.9/speed30-helper-miaoli-v9.9.9.zip',
+        releaseUrl: 'https://github.com/mihozip/miaoli-speed30-helper/releases/tag/v9.9.9',
+        notifiedVersion: '9.9.9',
+        dismissedVersion: ''
+      }
+    }));
     assert.equal(await page.locator('#templateList option').count(), 24);
     assert.equal(await page.locator('#aiDetails').evaluate(el => el.open), false);
     await page.locator('#role').selectOption('資訊組長');
@@ -154,6 +168,11 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(await inlineBar.locator('#bar button').count(), 3);
     assert.equal(await page.locator('.speed30-due-badge').count(), 2);
     assert.equal(await page.locator('.speed30-row-secret').count(), 1);
+    // 驗證自動更新橫幅顯示並可一鍵略過此版
+    await inlineBar.locator('#updateBanner').waitFor({ state: 'visible', timeout: 3000 });
+    assert.match(await inlineBar.locator('#updateBanner').textContent(), /v9\.9\.9/);
+    await inlineBar.locator('#updateBanner button', { hasText: '略過此版' }).click();
+    await inlineBar.locator('#updateBanner').waitFor({ state: 'hidden', timeout: 3000 });
 
     // 驗證唯一同頁整合視窗（設定、簽辦範本、轉公告／ZIP、待歸檔核對）全程不開新分頁，且 AI 與診斷預設皆收合
     const pagesBefore = context.pages().length;
@@ -163,8 +182,9 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(context.pages().length, pagesBefore);
     assert.equal(await modal.locator('#mAiDetails').evaluate(el => el.open), false);
     assert.equal(await modal.locator('#mDiagDetails').evaluate(el => el.open), false);
-    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.2\.1/);
+    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.2\.2/);
     assert.equal(await modal.locator('#mCheckUpdate').isVisible(), true);
+    assert.equal(await modal.locator('#mAutoUpdate').isChecked(), true);
     await modal.locator('#mRole').selectOption('總務主任');
     await modal.locator('#mSaveSettings').click();
     assert.match(await modal.locator('#mAiStatus').textContent(), /設定已儲存並即時套用/);

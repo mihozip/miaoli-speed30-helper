@@ -28,29 +28,17 @@ const baseUrl = `http://127.0.0.1:${port}`;
 
 const browser = await chromium.launch({ headless: true, channel: 'chromium' });
 try {
-  // 1. 生成 128x128 與 300x300 商店 Logo 及 440x280 小型宣傳圖塊
-  const artPage = await browser.newPage({ viewport: { width: 440, height: 300 } });
-  const renderLogoHtml = size => `<!doctype html><html><body style="margin:0;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1d4ed8,#2c4f85);font-family:'Microsoft JhengHei','Noto Sans TC',sans-serif;color:#fff">
-    <div style="width:${Math.round(size * 0.78)}px;height:${Math.round(size * 0.78)}px;border-radius:${Math.round(size * 0.18)}px;background:rgba(255,255,255,.14);border:${Math.max(2, Math.round(size * 0.025))}px solid rgba(255,255,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
-      <div style="font-size:${Math.round(size * 0.34)}px;font-weight:800;line-height:1;letter-spacing:1px">公文</div>
-      <div style="margin-top:${Math.round(size * 0.05)}px;padding:${Math.round(size * 0.025)}px ${Math.round(size * 0.08)}px;border-radius:999px;background:#f59e0b;color:#14283b;font-size:${Math.round(size * 0.12)}px;font-weight:800">苗栗學校版</div>
+  // 1. 生成含苗栗石虎油桐花圖示之 440x280 小型宣傳圖塊（icon-128.png 與 icon-300.png 由 build-icons.mjs 產出）
+  const iconDataUrl = `data:image/png;base64,${(await readFile(resolve('speed30-helper/assets/icon128.png'))).toString('base64')}`;
+  const artPage = await browser.newPage({ viewport: { width: 440, height: 280 } });
+  await artPage.setContent(`<!doctype html><html><body style="margin:0;width:440px;height:280px;background:linear-gradient(135deg,#1e3a6d 0%,#2c5aa0 60%,#3b82f6 100%);font-family:'Microsoft JhengHei','Noto Sans TC',sans-serif;color:#fff;display:flex;align-items:center;gap:18px;padding:24px;box-sizing:border-box">
+    <img src="${iconDataUrl}" width="112" height="112" style="flex:none;border-radius:24px;box-shadow:0 8px 24px rgba(0,0,0,.28)" alt="苗栗石虎公文小助手圖示">
+    <div style="display:flex;flex-direction:column;justify-content:center;min-width:0">
+      <div style="display:inline-block;align-self:flex-start;background:#f59e0b;color:#14283b;font-weight:800;font-size:12px;padding:3px 10px;border-radius:999px;margin-bottom:8px">苗栗縣各級學校專用｜免費開源</div>
+      <div style="font-size:24px;font-weight:800;line-height:1.2">SPEED30 公文小助手</div>
+      <div style="font-size:13px;opacity:.93;margin-top:8px;line-height:1.5">到期紅橘標示・一鍵擬辦範本<br>ZIP/ODF 預覽・苗栗校網草稿帶入</div>
+      <div style="font-size:11px;opacity:.78;margin-top:10px">苗栗縣永貞國小彭智標開發｜MV3</div>
     </div>
-  </body></html>`;
-
-  await artPage.setViewportSize({ width: 128, height: 128 });
-  await artPage.setContent(renderLogoHtml(128));
-  await artPage.screenshot({ path: resolve(outDir, 'icon-128.png') });
-
-  await artPage.setViewportSize({ width: 300, height: 300 });
-  await artPage.setContent(renderLogoHtml(300));
-  await artPage.screenshot({ path: resolve(outDir, 'icon-300.png') });
-
-  await artPage.setViewportSize({ width: 440, height: 280 });
-  await artPage.setContent(`<!doctype html><html><body style="margin:0;width:440px;height:280px;background:linear-gradient(135deg,#1e3a6d 0%,#2c5aa0 60%,#3b82f6 100%);font-family:'Microsoft JhengHei','Noto Sans TC',sans-serif;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:28px;box-sizing:border-box">
-    <div style="display:inline-block;align-self:flex-start;background:#f59e0b;color:#14283b;font-weight:800;font-size:13px;padding:4px 12px;border-radius:999px;margin-bottom:12px">苗栗縣各級學校專用｜免費開源</div>
-    <div style="font-size:30px;font-weight:800;line-height:1.25">SPEED30 公文小助手</div>
-    <div style="font-size:15px;opacity:.92;margin-top:10px;line-height:1.5">到期紅橘標示・一鍵擬辦範本・ZIP／ODF 預覽<br>苗栗校網公告草稿整備・全程人工確認更安心</div>
-    <div style="font-size:12px;opacity:.75;margin-top:16px">苗栗縣永貞國小彭智標開發｜Manifest V3</div>
   </body></html>`);
   await artPage.screenshot({ path: resolve(outDir, 'promo-small-440x280.png') });
   await artPage.close();

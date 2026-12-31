@@ -1,6 +1,6 @@
-# 開發驗收清單（v1.2.1）
+# 開發驗收清單（v1.2.2）
 
-最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方（苗栗縣永貞國小彭智標開發）。已完成 v1.2.1 前端版本更新檢查按鈕與 Windows 一鍵下載更新工具並發佈 GitHub Release `v1.2.1`。
+最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方（苗栗縣永貞國小彭智標開發）。已完成 v1.2.2 苗栗石虎油桐花圖示與每日自動更新通知，並備齊 Edge／Chrome 商店上架套件與素材。
 
 狀態：[ ] 未開始、[~] 開發中、[x] 已完成並通過離線測試、[!] 待實機驗證、[-] 受阻。`[x]` 不代表苗栗正式站驗證。
 
@@ -131,3 +131,10 @@
 - [x] 前端「檢查版本更新」按鈕（Popup、同頁設定與選項頁，僅手動點擊查詢 GitHub 公開版本、零新增權限、提供一鍵下載新版 ZIP，離線 19 / 19 通過）
 - [x] Windows 免系統管理員一鍵下載／更新工具（`tools/install-or-update-windows.bat`、`tools/install-or-update.ps1`）
 - [!] 實機測試於校內網路點擊「檢查版本更新」及評估上架 Microsoft Edge Add-ons（免費）／Chrome Web Store 商店達成一鍵安裝與自動更新
+
+## v1.2.2
+
+- [x] 苗栗特色石虎×油桐花×山城公文多尺寸透明底圖示（`16/32/48/128/300/512`）與商店宣傳圖塊更新
+- [x] 每日自動更新提醒機制（24 小時節流公開版號查詢、工具列 `NEW` 角標、單次桌面通知、清單柔和更新橫幅與略過此版、設定開關，離線 19 / 19 通過）
+- [x] 備齊 Edge Add-ons／Chrome Web Store 商店專用包（`store-assets/speed30-helper-miaoli-v1.2.2-store.zip`）、4 張 `1280×800` 模擬截圖與中英雙語審查指南
+- [!] 送審上架 Microsoft Edge Add-ons（免費）與 Chrome Web Store，並向舊版使用者發布最後一次改裝商店版通知

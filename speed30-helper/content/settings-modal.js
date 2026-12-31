@@ -144,12 +144,13 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
 
           <div class="card">
             <h3 id="mVersionTitle">版本與更新</h3>
+            <label class="check-row"><input id="mAutoUpdate" type="checkbox"> 自動提醒新版本（每日最多檢查一次 GitHub 公開版本號，不傳送公文資料）</label>
             <div class="toolbar">
               <button type="button" class="secondary" id="mCheckUpdate">檢查版本更新</button>
               <button type="button" class="primary" id="mDownloadUpdate" hidden>下載新版安裝包（ZIP）</button>
               <button type="button" class="secondary" id="mOpenRelease" hidden>開啟更新頁面</button>
             </div>
-            <p class="status" id="mUpdateStatus" role="status">僅於手動點擊時查詢 GitHub 最新版號，不傳送任何公文資料。</p>
+            <p class="status" id="mUpdateStatus" role="status">可隨時手動檢查，或保持勾選每日自動提醒。</p>
           </div>
 
           <details class="advanced" id="mAiDetails">
@@ -350,6 +351,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       assertLocalEndpoint(aiEndpoint);
       await setSettings({
         role: $('mRole').value,
+        autoUpdateNotice: $('mAutoUpdate').checked,
         aiEnabled,
         aiProtocol,
         aiEndpoint,
@@ -462,6 +464,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   ]);
   $('mRole').replaceChildren(...ROLES.map(r => new Option(r, r)));
   $('mRole').value = settings.role || '文書人員';
+  $('mAutoUpdate').checked = settings.autoUpdateNotice !== false;
   const sw = swStatusRes?.ok ? swStatusRes.result : null;
   $('mSchoolWebStatus').textContent = sw?.registered
     ? '目前狀態：已授權並啟用。進到苗栗校網「最新消息 → 新增消息」時會顯示草稿帶入條（不自動送出）。'
