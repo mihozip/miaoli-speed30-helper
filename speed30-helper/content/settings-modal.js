@@ -91,7 +91,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   <div class="backdrop" id="backdrop">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="header">
-        <h2 id="modalTitle">公文小助手｜同頁整合視窗（v1.0.12｜苗栗縣永貞國小彭智標開發）</h2>
+        <h2 id="modalTitle">公文小助手｜同頁整合視窗</h2>
         <button type="button" class="close-btn" id="closeModal" aria-label="關閉視窗">✕ 關閉</button>
       </div>
       <div class="tabs" role="tablist">
