@@ -4,7 +4,7 @@ import {opinionField, opinionCandidatesInfo, editorEnvironment, getOpinion, appl
 import {classifyStatus, inspectCountersign} from '../adapters/miaoli-speed30/workflow.js';
 import {isEditorPage} from './page-detector.js';
 import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
-import {loadTemplates, saveTemplates, recommendTemplates} from '../modules/templates/templates.js';
+import {loadTemplates, saveTemplates, recommendTemplates, isSupervisorRole} from '../modules/templates/templates.js';
 import {attachmentNames as rename} from '../modules/attachments/naming.js';
 import {AI_TASKS, buildPromptPayload} from '../modules/ai/provider.js';
 import {getSettings} from '../shared/storage.js';
@@ -16,6 +16,8 @@ const COMMON_UNITS = ['教務處', '學務處', '總務處', '輔導室', '人�
 
 let openSubPanelKind = '';
 let lastEditorSignature = '';
+let reviewModeDocKey = '';
+let reviewModeOverride = null;
 
 async function copyText(value) {
   try {
@@ -270,7 +272,14 @@ async function renderEditorBar(host) {
   const candidates = opinionCandidatesInfo();
   const settings = await getSettings();
   const allTemplates = await loadTemplates();
-  const recommended = recommendTemplates(doc.restricted ? '' : doc.subject, allTemplates, settings.role);
+  const supervisor = isSupervisorRole(settings.role);
+  const currentDocKey = `${doc.number || ''}|${doc.subject || ''}`;
+  if (currentDocKey !== reviewModeDocKey) {
+    reviewModeDocKey = currentDocKey;
+    reviewModeOverride = null;
+  }
+  const reviewMode = supervisor && (reviewModeOverride !== null ? reviewModeOverride : !!doc.hasPriorOpinion);
+  const recommended = recommendTemplates(doc.restricted ? '' : doc.subject, allTemplates, settings.role, { reviewMode });
 
   const sig = JSON.stringify({
     subject: doc.subject,
@@ -278,6 +287,8 @@ async function renderEditorBar(host) {
     decided: env.decided,
     readOnly: env.readOnly,
     role: settings.role,
+    reviewMode,
+    hasPriorOpinion: !!doc.hasPriorOpinion,
     aiEnabled: settings.aiEnabled,
     candidates: candidates.map(c => `${c.kind}:${c.frameDepth}`),
     topIds: recommended.slice(0, 5).map(t => t.id)
@@ -426,6 +437,24 @@ async function renderEditorBar(host) {
     pill.textContent = env.decided ? '公文已決行（唯讀）' : '唯讀畫面';
     bar.append(pill);
   } else {
+    if (supervisor) {
+      const modeBtn = document.createElement('button');
+      modeBtn.type = 'button';
+      modeBtn.className = reviewMode ? 'btn primary' : 'btn';
+      modeBtn.dataset.cmd = 'toggle-review';
+      modeBtn.textContent = reviewMode
+        ? (doc.hasPriorOpinion ? '前手已擬辦・如擬 ⇄' : '核稿／批示 ⇄')
+        : '自行擬辦 ⇄';
+      modeBtn.title = reviewMode
+        ? '目前為主管核稿／批示模式（優先顯示「如擬」與簡要補充範本）；點擊切換為自行擬辦。'
+        : '目前為自行擬辦模式；若組長已擬辦過，點擊切換為主管核稿／批示模式（如擬／補充）。';
+      modeBtn.onclick = () => {
+        reviewModeOverride = !reviewMode;
+        lastEditorSignature = '';
+        syncInlineUI();
+      };
+      bar.append(modeBtn);
+    }
     // 直接攤開最推薦與常用的 4 顆範本按鈕（1 下直接預覽填入！）
     const topTemplates = recommended.slice(0, 4);
     topTemplates.forEach((tpl, i) => {
@@ -565,12 +594,22 @@ async function renderEditorBar(host) {
     aiBtn.onclick = () => toggleSubPanel('ai', box => {
       const taskSelect = document.createElement('select');
       for (const [k, v] of Object.entries(AI_TASKS)) taskSelect.append(new Option(v.label, k));
+      if (reviewMode) taskSelect.value = 'approval';
       const preview = document.createElement('textarea');
       preview.readOnly = true;
       const hint = document.createElement('p');
       hint.className = 'meta';
       const refreshPreview = () => {
-        const built = buildPromptPayload({ task: taskSelect.value, role: settings.role, subject: doc.subject, agency: doc.agency, deadline: doc.deadline, body: doc.body });
+        const built = buildPromptPayload({
+          task: taskSelect.value,
+          role: settings.role,
+          subject: doc.subject,
+          agency: doc.agency,
+          deadline: doc.deadline,
+          body: doc.body,
+          priorOpinions: doc.priorOpinions || [],
+          reviewMode
+        });
         preview.value = built.redactedPreview || '（未擷取到公文文字）';
         hint.textContent = built.redactedHits.length
           ? `已去識別化：${built.redactedHits.map(h => `${h.label} ${h.count} 處`).join('、')}（僅傳送至本機 ${settings.aiEndpoint}）`
@@ -597,7 +636,17 @@ async function renderEditorBar(host) {
           progress.textContent = `正在由本機模型（${settings.aiModel}）生成建議草稿，已等待 ${sec} 秒…（純 CPU 電腦約需 15～45 秒）`;
         }, 1000);
         try {
-          const res = await sendRuntime({ type: 'AI_SUGGEST', task: taskSelect.value, restricted: !!doc.restricted, subject: doc.subject, agency: doc.agency, deadline: doc.deadline, body: doc.body });
+          const res = await sendRuntime({
+            type: 'AI_SUGGEST',
+            task: taskSelect.value,
+            restricted: !!doc.restricted,
+            subject: doc.subject,
+            agency: doc.agency,
+            deadline: doc.deadline,
+            body: doc.body,
+            priorOpinions: doc.priorOpinions || [],
+            reviewMode
+          });
           if (!res?.ok) throw Error(res?.error || '本機模型呼叫失敗');
           resultWrap.replaceChildren();
           const out = document.createElement('textarea');

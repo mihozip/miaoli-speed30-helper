@@ -174,6 +174,60 @@ function readSlideDetail(doc) {
   return { subject, agency, number, issuedDate: '', deadline, body, restricted: false, source: 'detail-panel' };
 }
 
+export function readPriorOpinions(root = document) {
+  const results = [];
+  const seen = new Set();
+  const push = raw => {
+    const cleaned = text(raw).replace(/^(?:擬辦(?:意見)?|承辦(?:人)?意見|前關意見|組長意見|簽辦意見|單位意見)[：:\s]*/, '').trim();
+    if (!cleaned || cleaned.length < 2 || cleaned.length > 300) return;
+    if (/^(?:無|尚無|尚未填寫|請輸入|擬辦|意見)$/.test(cleaned)) return;
+    if (seen.has(cleaned)) return;
+    seen.add(cleaned);
+    results.push(cleaned);
+  };
+
+  for (const { doc } of walkSameOriginDocs(root, { visibleOnly: true })) {
+    // 1. SPEED30 簽核歷程／歷史意見區塊（排除可編輯輸入框與擴充功能自身 DOM）
+    const opinionNodes = doc.querySelectorAll([
+      '.comment-list .comment-item',
+      '.comment-list .comment-content',
+      '.opinion-list .opinion-item',
+      '.flow-opinion-list li',
+      '.sign-history tbody tr',
+      '[class*="opinion-history"] li',
+      '[class*="flow-history"] tr',
+      '[data-field="Opinion"]',
+      '[data-field="SignOpinion"]'
+    ].join(','));
+    for (const node of opinionNodes) {
+      if (!isVisible(node)) continue;
+      if (node.closest('#speed30-inline-bar,#speed30-settings-modal,.ContentEditor')) continue;
+      if (node.matches('input,textarea,[contenteditable="true"],th') || node.querySelector('input,textarea,[contenteditable="true"]')) continue;
+      push(node.innerText ?? node.textContent);
+    }
+
+    // 2. DocNet 頁面上「擬辦：」已有非空文字者（排除空「擬辦：」）
+    for (const p of doc.querySelectorAll('div[type="div_paragraph"]')) {
+      const line = text(p.textContent);
+      if (/^擬\s*辦[：:]/.test(line)) {
+        const val = line.replace(/^擬\s*辦[：:]\s*/, '').trim();
+        if (val) push(val);
+      }
+    }
+
+    // 3. 明確標示前手意見之唯讀列（例如「承辦意見：…」「組長意見：…」）
+    for (const el of doc.querySelectorAll('.doc-sub-list-item, .opinion-row, dd, p')) {
+      if (!isVisible(el)) continue;
+      if (el.closest('#speed30-inline-bar,#speed30-settings-modal,.ContentEditor,input,textarea,[contenteditable="true"]')) continue;
+      const line = text(el.innerText ?? el.textContent);
+      if (/^(?:承辦(?:人)?意見|前關意見|組長意見|前手意見)[：:]\s*\S+/.test(line)) {
+        push(line);
+      }
+    }
+  }
+  return results.slice(0, 5);
+}
+
 export function currentDocument(root = document) {
   const titleMeta = readDesktopTitle(root);
   const readOnly = !!root.body?.matches?.('.editor-read-doc:not(.editor-normal)');
@@ -242,6 +296,15 @@ export function currentDocument(root = document) {
     if (!merged.subject && sEl) merged.subject = text(sEl.value || sEl.textContent);
     if (!merged.agency && aEl) merged.agency = text(aEl.value || aEl.textContent);
     if (!merged.number && nEl) merged.number = text(nEl.value || nEl.textContent);
+  }
+
+  if (!merged.restricted) {
+    const priorOpinions = readPriorOpinions(root);
+    merged.priorOpinions = priorOpinions;
+    merged.hasPriorOpinion = priorOpinions.length > 0;
+  } else {
+    merged.priorOpinions = [];
+    merged.hasPriorOpinion = false;
   }
 
   return merged;

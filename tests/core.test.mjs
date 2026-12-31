@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {dateKey, rocToDate, deadlineStatus, safeFilename} from '../speed30-helper/shared/utils.js';
-import {importTemplates, exportTemplates, recommendTemplates, DEFAULT_TEMPLATES} from '../speed30-helper/modules/templates/templates.js';
+import {importTemplates, exportTemplates, recommendTemplates, isSupervisorRole, DEFAULT_TEMPLATES} from '../speed30-helper/modules/templates/templates.js';
 import {extractFields} from '../speed30-helper/modules/pdf/parse.js';
 import {accessibleAnnouncement} from '../speed30-helper/modules/accessibility/html.js';
 import {attachmentNames} from '../speed30-helper/modules/attachments/naming.js';
@@ -16,7 +16,7 @@ import {
 import {
   compareVersions, isAllowedReleaseUrl, parseReleasePayload, checkLatestRelease
 } from '../speed30-helper/modules/update/checker.js';
-import {assertLocalEndpoint, redactWithReport, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
+import {assertLocalEndpoint, redactWithReport, buildPromptPayload, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
 import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
 import {sanitizeToken, sanitizePath} from '../speed30-helper/adapters/miaoli-speed30/diagnostics.js';
@@ -77,7 +77,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.2.2');
+  assert.equal(m.version, '1.2.3');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(Object.keys(m.icons).sort(), ['128', '16', '32', '48']);
   for (const rel of Object.values(m.icons)) {
@@ -106,6 +106,24 @@ test('範本匯入匯出與關鍵字推薦', () => {
   items[1].keywords = ['填報'];
   assert.equal(recommendTemplates('請依限填報', items)[0].id, items[1].id);
   assert(items.some(x => x.roles.length === 1 && x.roles[0] === '資訊組長'));
+  assert.equal(isSupervisorRole('總務主任'), true);
+  assert.equal(isSupervisorRole('校長'), true);
+  assert.equal(isSupervisorRole('資訊組長'), false);
+  const dirReview = recommendTemplates('請依限填報', items, '總務主任', { reviewMode: true });
+  assert.equal(dirReview[0].name, '如擬並依限辦理');
+  assert(dirReview.slice(0, 4).some(t => t.content === '如擬。'));
+  const priReview = recommendTemplates('一般通知', items, '校長', { reviewMode: true });
+  assert(priReview.slice(0, 3).some(t => t.content === '准予辦理。'));
+  const reviewPrompt = buildPromptPayload({
+    task: 'opinion',
+    role: '總務主任',
+    subject: '虛構研習通知',
+    priorOpinions: ['組長擬辦：擬請聯絡人王小明於期限前填報，手機 0912345678。'],
+    reviewMode: true
+  });
+  assert.equal(reviewPrompt.task, 'approval');
+  assert(reviewPrompt.redactedPreview.includes('主管核稿／批示'));
+  assert(!reviewPrompt.redactedPreview.includes('0912345678'));
   assert.throws(() => importTemplates('{"bad":1}'));
 });
 

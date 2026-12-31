@@ -1,5 +1,19 @@
 # 開發紀錄
 
+## v1.2.3 主任／校長「如擬／補充」核稿模式與本機 AI 實機優化（2026-12-31）
+
+依使用者實機回饋，完成以下行政體驗與本機 AI 深度優化：
+
+1. **主任層級以上核稿／批示模式（`modules/templates/templates.js`、`adapters/miaoli-speed30/document.js`、`content/inline-ui.js`）**
+   - 新增 `isSupervisorRole(role)` 與專屬 `SUPERVISOR_REVIEW_TEMPLATES`（主任：`如擬`、`如擬陳核`、`如擬並依限辦理`、`如擬請會辦`、`如擬並補充留意`；校長：`如擬`、`准予辦理`、`閱`、`發`）。
+   - 新增唯讀 `readPriorOpinions()` 偵測頁面簽核歷程或前手組長擬辦文字（密件不讀取）；主任以上開啟 Editor 時若偵測到前手已擬辦即自動切入核稿模式，並提供工具條一鍵於「核稿／批示」與「自行擬辦」切換。
+2. **本機 AI 核稿提示詞、純 CPU 提速與 UI 回饋修正（`modules/ai/provider.js`、`content/settings-modal.js`、`content/inline-ui.js`、`content/runtime.js`）**
+   - 本機 AI 依角色動態切換主任／校長核稿指令（不重寫整段擬辦，以如擬與精要補充為主），並將前手意見一併去識別化帶入。
+   - 依純 CPU 實機 `gemma3:4b` 測試結果調高超時至 120 秒、加入 `num_ctx: 2048` / `num_predict` / `keep_alive: 15m` 與即時等待讀秒；將連線測試結果框與「儲存並套用本機 AI」按鈕直接置於按鈕正下方；補上重載後舊分頁 `Extension context invalidated` 友善中文提示與重整鍵。
+
+**測試與發佈**
+- `npm test` **19 項全部通過、0 失敗**；打包 `speed30-helper-miaoli-v1.2.3.zip` 與商店專用包 `store-assets/speed30-helper-miaoli-v1.2.3-store.zip`，發佈 GitHub Release `v1.2.3`。
+
 ## v1.2.2 苗栗石虎油桐花專屬圖示與每日自動更新通知（2026-12-31）
 
 依使用者回饋「已安裝舊版如何通知更新，並更換與苗栗相關之 ICON」，完成以下升級：

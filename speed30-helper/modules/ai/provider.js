@@ -33,8 +33,8 @@ export const AI_TASKS = {
     instruction: '請以「本校承辦處室」口吻整理為適合校內教職員 LINE 群組轉知的簡短重點通知草稿（純文字、控制在 180 字內、不要用「貴校」）。'
   },
   approval: {
-    label: '主管批示草稿',
-    instruction: '請以「本校校長或單位主管」立場提供 2 則簡潔的臺灣學校公文批示參考草稿（例如「如擬。」「請相關處室配合依限辦理。」），使用純文字，僅供主管參考。'
+    label: '主管核稿／批示（如擬或補充）',
+    instruction: '你是「受文學校端」的主任或校長，前手承辦組長已經擬辦過本案。請勿重寫整段承辦擬辦！請提供 2 至 3 則簡短實用的核稿／批示草稿（編號 1. 2. 3.，使用純文字，不要加 Markdown 星號）：第 1 則給最精簡的同意批示（主任用「如擬，陳請核示。」或「如擬。」；校長用「如擬。」或「准予辦理。」）；第 2、3 則針對前手擬辦或辦理期限提供一句精要補充或提醒（例如提醒依限回報、留意經費或會辦處室）。嚴禁出現「貴校」「本府」等來文機關口吻。'
   }
 };
 
@@ -78,10 +78,22 @@ export function redact(text) {
   return redactWithReport(text).redacted;
 }
 
-export function buildPromptPayload({ task = 'opinion', role = '文書人員', subject = '', agency = '', deadline = '', body = '' } = {}) {
-  const spec = AI_TASKS[task] || AI_TASKS.opinion;
+export function buildPromptPayload({ task = 'opinion', role = '文書人員', subject = '', agency = '', deadline = '', body = '', priorOpinions = [], reviewMode = false } = {}) {
+  const roleStr = String(role || '文書人員').trim();
+  const isPrincipal = roleStr === '校長';
+  const isSupervisor = isPrincipal || roleStr.includes('主任');
+  const priorList = (Array.isArray(priorOpinions) ? priorOpinions : []).map(s => String(s || '').trim()).filter(Boolean).slice(0, 5);
+  const useReviewPrompt = task === 'approval' || (task === 'opinion' && isSupervisor && (reviewMode || priorList.length > 0));
+  const spec = useReviewPrompt ? AI_TASKS.approval : (AI_TASKS[task] || AI_TASKS.opinion);
+  const instruction = useReviewPrompt
+    ? (isPrincipal
+      ? '你是「受文學校端」的校長，前手處室與主任已完成擬辦與核稿。請勿重寫承辦擬辦，直接提供 2 至 3 則簡潔批示草稿（編號 1. 2. 3.，純文字，不要加括號職稱或 Markdown 星號）：第 1 則為精簡決行批示（例如「如擬。」或「准予辦理。」）；第 2、3 則針對期限、安全或經費給一句簡短叮囑。嚴禁出現「貴校」「本府」。'
+      : `你是「受文學校端」的${roleStr}，前手承辦組長已經擬辦過本案。請勿重寫承辦擬辦，直接提供 2 至 3 則簡潔核稿草稿（編號 1. 2. 3.，純文字，不要加括號職稱或 Markdown 星號）：第 1 則為精簡同意轉陳（例如「如擬，陳請核示。」或「如擬。」）；第 2、3 則針對組長擬辦或辦理期限提供一句精要補充提醒（如提醒依限回報、留意細節或會辦處室）。嚴禁出現「貴校」「本府」。`)
+    : spec.instruction;
   const raw = [
-    `承辦職務：${String(role || '文書人員').slice(0, 30)}`,
+    `承辦／審核職務：${roleStr.slice(0, 30)}`,
+    useReviewPrompt ? '處理階段：主管核稿／批示（前手承辦人已擬辦，以「如擬」或精要補充為主）' : '',
+    priorList.length ? `前手／組長已擬辦意見：${priorList.join('；').slice(0, 400)}` : '',
     subject ? `公文主旨：${String(subject).slice(0, 400)}` : '',
     agency ? `來文機關：${String(agency).slice(0, 120)}` : '',
     deadline ? `辦理期限：${String(deadline).slice(0, 60)}` : '',
@@ -89,10 +101,10 @@ export function buildPromptPayload({ task = 'opinion', role = '文書人員', su
   ].filter(Boolean).join('\n');
   const { redacted, hits } = redactWithReport(raw);
   return {
-    task,
+    task: useReviewPrompt && task === 'opinion' ? 'approval' : task,
     taskLabel: spec.label,
-    system: '你是臺灣國民中小學（受文學校端）的資深行政文書助手。請一律使用繁體中文與臺灣學校行政公文用語（以「本校」「擬請」「擬依限」「陳核」「存查」等學校內部立場撰寫），絕對不可扮演來文機關，也絕不可出現「貴校」「本府」「請貴校」等來文機關用語；一律輸出乾淨純文字，不要使用 Markdown 粗體星號（**）或標題符號（#），只產出供人工核對之建議草稿。',
-    user: `${spec.instruction}\n\n以下為已去識別化之來文摘要：\n${redacted}`,
+    system: '你是臺灣國民中小學（受文學校端）的資深行政文書助手。請一律使用繁體中文與臺灣學校行政公文用語（以「本校」「擬請」「擬依限」「如擬」「陳核」「存查」等學校內部立場撰寫），絕對不可扮演來文機關，也絕不可出現「貴校」「本府」「請貴校」等來文機關用語；一律輸出乾淨純文字，不要使用 Markdown 粗體星號（**）或標題符號（#），只產出供人工核對之建議草稿。',
+    user: `${instruction}\n\n以下為已去識別化之來文與簽辦摘要：\n${redacted}`,
     redactedPreview: redacted,
     redactedHits: hits
   };

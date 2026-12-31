@@ -18,7 +18,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/popup/index.html`);
     await page.locator('#todoCount').waitFor();
-    assert.match(await page.locator('#versionLine').textContent(), /v1\.2\.2/);
+    assert.match(await page.locator('#versionLine').textContent(), /v1\.2\.3/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#todoCount').textContent(), '尚未支援');
     assert.equal(await page.locator('#morning').textContent(), '尚未檢查');
@@ -48,7 +48,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/options/index.html`);
     await page.locator('#templateList option').first().waitFor();
-    assert.match(await page.locator('#versionHeading').textContent(), /v1\.2\.2/);
+    assert.match(await page.locator('#versionHeading').textContent(), /v1\.2\.3/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#autoUpdateNotice').isChecked(), true);
 
@@ -115,6 +115,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
             <div class="doc-item-info"><ul class="doc-sub-list">
               <li class="doc-sub-list-item"><span class="doc-sub-list-content"><span class="doc-sub-list-label">來文附件：</span><a href="/SPEED30/ODManagerFileIO/Download/?fileName=研習簡章.pdf">附件1</a></span></li>
             </ul></div>
+            <div class="comment-list"><div class="comment-item">組長意見：擬公告周知本校教職員工並依限報名。</div></div>
             <div id="flow-opinion-input" contenteditable="true"><br></div>
             <div id="unit-opinion-input" contenteditable="true"></div>
           </body></html>`
@@ -182,7 +183,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(context.pages().length, pagesBefore);
     assert.equal(await modal.locator('#mAiDetails').evaluate(el => el.open), false);
     assert.equal(await modal.locator('#mDiagDetails').evaluate(el => el.open), false);
-    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.2\.2/);
+    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.2\.3/);
     assert.equal(await modal.locator('#mCheckUpdate').isVisible(), true);
     assert.equal(await modal.locator('#mAutoUpdate').isChecked(), true);
     await modal.locator('#mRole').selectOption('總務主任');
@@ -204,13 +205,21 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     await modal.waitFor({ state: 'detached', timeout: 3000 });
     assert.equal(context.pages().length, pagesBefore);
 
-    // 2. 進入 Editor 頁：頂部直接攤開常用範本按鈕列（AI 未啟用不顯示 AI 鍵）、點 1 下出頁內預覽確認條、填入與一鍵復原
+    // 2. 進入 Editor 頁：因角色為總務主任且偵測到前手組長已擬辦，自動切入「核稿／批示」模式（頂部直接顯示「如擬」並可一鍵切回自行擬辦）
     await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/Rich');
     await inlineBar.waitFor({ timeout: 5000 });
     assert.equal(await inlineBar.locator('[data-cmd="ai"]').count(), 0);
     assert.equal(await inlineBar.locator('#targetSelect option').count(), 2);
+    const modeToggle = inlineBar.locator('[data-cmd="toggle-review"]');
+    await modeToggle.waitFor();
+    assert.match(await modeToggle.textContent(), /前手已擬辦・如擬/);
     const firstTplBtn = inlineBar.locator('button[data-tpl-id]').first();
     await firstTplBtn.waitFor();
+    assert.match(await firstTplBtn.textContent(), /如擬/);
+    await modeToggle.click();
+    assert.match(await modeToggle.textContent(), /自行擬辦/);
+    await modeToggle.click();
+    assert.match(await modeToggle.textContent(), /前手已擬辦・如擬/);
     await firstTplBtn.click();
     await inlineBar.locator('#confirmStrip').waitFor({ state: 'visible', timeout: 3000 });
     await inlineBar.locator('#confirmStrip button', { hasText: '確認填入' }).click();
