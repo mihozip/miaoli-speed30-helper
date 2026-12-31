@@ -1,6 +1,7 @@
 import {getGrid, getGridRows, getGridColumnIndices, readGrid} from '../adapters/miaoli-speed30/grid.js';
 import {isEditorPage} from './page-detector.js';
-import {openPanelForDocument, openPanelTab, triggerToolbarAction, togglePanel, setInlineBarMounted} from './toolbar.js';
+import {openPanelForDocument, openPanelTab, triggerToolbarAction, togglePanel, setInlineBarMounted, refreshToolbarStatus, syncDockSide} from './toolbar.js';
+import {openSettingsModal, closeSettingsModal} from './settings-modal.js';
 
 const BAR_ID = 'speed30-inline-bar';
 const ROW_STYLE_ID = 'speed30-row-style';
@@ -98,13 +99,14 @@ function buildInlineBar(mode, docCount) {
     addBtn('轉公告／日曆', 'action:announcement');
     addBtn('本機 AI 建議', 'action:ai');
     addBtn('欄位診斷', 'action:diagnostics');
+    addBtn('設定與範本', 'settings');
     addBtn('展開完整面板', 'tab:sign');
   } else {
     addBtn('清單預擬辦', 'tab:list', docCount);
     addBtn('公文轉換／ZIP', 'page:converter/index.html');
     addBtn('歸檔核對', 'page:archive/index.html');
     addBtn('欄位診斷', 'action:diagnostics');
-    addBtn('設定與範本', 'page:options/index.html');
+    addBtn('設定與範本', 'settings');
   }
 
   root.querySelector('.bar').addEventListener('click', e => {
@@ -112,6 +114,7 @@ function buildInlineBar(mode, docCount) {
     const cmd = btn?.dataset?.cmd;
     if (!cmd) return;
     if (cmd === 'toggle') { togglePanel(); return; }
+    if (cmd === 'settings') { openSettingsModal({ onSaved: async () => { await syncDockSide(); refreshToolbarStatus(); } }); return; }
     if (cmd.startsWith('tab:')) { openPanelTab(cmd.slice(4)); return; }
     if (cmd.startsWith('action:')) { triggerToolbarAction(cmd.slice(7)); return; }
     if (cmd.startsWith('page:')) { openExtensionPage(cmd.slice(5)); }
@@ -208,6 +211,7 @@ function syncRowButtons(docs) {
 }
 
 export function unmountInlineUI() {
+  closeSettingsModal();
   document.getElementById(BAR_ID)?.remove();
   document.querySelectorAll('.speed30-row-actions').forEach(el => el.remove());
   document.getElementById(ROW_STYLE_ID)?.remove();

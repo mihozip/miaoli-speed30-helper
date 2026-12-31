@@ -41,3 +41,7 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 
 - 新增 `content/inline-ui.js`，將 Shadow DOM 樣式隔離的 SPEED30 原生風工具條直接嵌入清單表格上方／Editor 頂部，並於每筆資料列主旨格內安全附加不影響 Kendo 索引的「預擬辦／讀明細」按鈕（密件列僅顯示唯讀標記）。
 - `grid.js` 改以候選優先序比對表頭並過濾 `.speed30-row-actions` 文字，新增 `文`、`速`、`密` 欄位辨識與「來文單位」優先配對。
+
+## v1.0.8
+
+- 新增 `content/settings-modal.js` 提供 Shadow DOM 隔離之同頁設定與範本管理 Modal，於 SPEED30 頁面內點擊「設定與範本」直接置中跳出並透過 `onSaved` 即時更新面板狀態，不另開新分頁；保留 `options/index.html` 供擴充功能管理頁使用。

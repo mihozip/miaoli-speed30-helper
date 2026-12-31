@@ -1,7 +1,7 @@
 import {ensureAlarms, notifyIfMissed} from './scheduler.js';
 import {backgroundTodoProbe} from './probe.js';
 import {
-  recordCheck, todayStatus, setDocuments, getDocuments, getSettings, getLocalAiToken,
+  recordCheck, todayStatus, setDocuments, getDocuments, getSettings, getLocalAiToken, setLocalAiToken,
   setConverterDraft, setPendingOpinionDraft, getPendingOpinionDraft, clearPendingOpinionDraft, clearDocuments
 } from '../shared/storage.js';
 import {createProvider, LocalProvider} from '../modules/ai/provider.js';
@@ -83,6 +83,15 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       case 'CLEAR_PENDING_OPINION_DRAFT':
         await clearPendingOpinionDraft();
         return { ok: true };
+      case 'GET_LOCAL_AI_TOKEN': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        return { ok: true, token: await getLocalAiToken() };
+      }
+      case 'SET_LOCAL_AI_TOKEN': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        await setLocalAiToken(msg.token);
+        return { ok: true };
+      }
       case 'AI_TEST_LOCAL': {
         if (!isAllowedAiSender(sender)) throw Error('來源不符');
         const provider = new LocalProvider(msg.endpoint, {

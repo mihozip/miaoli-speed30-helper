@@ -4,6 +4,7 @@ import {readGrid, getGrid, getGridRows} from '../adapters/miaoli-speed30/grid.js
 import {inspectCountersign, openDocument, previewDocument} from '../adapters/miaoli-speed30/workflow.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {isEditorPage} from './page-detector.js';
+import {openSettingsModal, closeSettingsModal, isSettingsModalOpen} from './settings-modal.js';
 import {loadTemplates, saveTemplates, recommendTemplates} from '../modules/templates/templates.js';
 import {AI_TASKS, buildPromptPayload} from '../modules/ai/provider.js';
 import {getSettings, setSettings} from '../shared/storage.js';
@@ -469,6 +470,7 @@ export function mountToolbar() {
           <span id="modeBadge">簽辦編輯</span>
         </div>
         <div class="header-actions">
+          <button id="openSettings" type="button">設定</button>
           <button id="dockSide" type="button">移至左側</button>
           <button id="closePanel" type="button" aria-label="收合工作面板">收合</button>
         </div>
@@ -599,6 +601,13 @@ export function mountToolbar() {
 
   toggle.onclick = () => setOpen(panel.hidden);
   closeBtn.onclick = () => setOpen(false);
+  root.getElementById('openSettings').onclick = () => openSettingsModal({
+    onSaved: async () => {
+      const s = await getSettings();
+      applyDockSide(root, s.panelSide);
+      refreshToolbarStatus();
+    }
+  });
   dockBtn.onclick = async () => {
     const next = root.getElementById('shell').dataset.side === 'right' ? 'left' : 'right';
     applyDockSide(root, next);
@@ -618,6 +627,10 @@ export function mountToolbar() {
     globalThis.__speed30Keybound = true;
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
+      if (isSettingsModalOpen()) {
+        closeSettingsModal();
+        return;
+      }
       const activeRoot = document.getElementById('speed30-helper-host')?.shadowRoot;
       const activePanel = activeRoot?.getElementById('panel');
       const activeToggle = activeRoot?.getElementById('toggle');
@@ -892,6 +905,13 @@ export function mountToolbar() {
   document.body.append(host);
   getSettings().then(s => applyDockSide(root, s.panelSide)).catch(() => {});
   refreshToolbarStatus();
+}
+
+export async function syncDockSide() {
+  const root = document.getElementById('speed30-helper-host')?.shadowRoot;
+  if (!root) return;
+  const s = await getSettings();
+  applyDockSide(root, s.panelSide);
 }
 
 export function setInlineBarMounted(mounted) {

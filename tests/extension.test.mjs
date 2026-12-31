@@ -141,6 +141,26 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     assert.equal(await page.locator('.speed30-row-secret').count(), 1);
     assert.equal(await page.locator('.speed30-row-btn.primary').count(), 1);
 
+    // 測試點擊內嵌工具條「設定與範本」改為同頁跳出 Modal，不開新分頁
+    const pagesBefore = context.pages().length;
+    await inlineBar.locator('[data-cmd="settings"]').click();
+    const settingsModal = page.locator('#speed30-settings-modal');
+    await settingsModal.waitFor({ timeout: 3000 });
+    assert.equal(context.pages().length, pagesBefore);
+    await settingsModal.locator('#mRole').selectOption('總務主任');
+    await settingsModal.locator('#mSaveSettings').click();
+    assert.match(await settingsModal.locator('#mAiStatus').textContent(), /設定已儲存並即時套用/);
+    await settingsModal.locator('#mAiEndpoint').fill('https://api.openai.com/v1');
+    await settingsModal.locator('#mSaveSettings').click();
+    assert.match(await settingsModal.locator('#mAiStatus').textContent(), /僅允許本機模型端點/);
+    await settingsModal.locator('#mAiEndpoint').fill('http://127.0.0.1:11434');
+    await settingsModal.locator('#mSaveSettings').click();
+    await settingsModal.locator('.tab[data-tab="templates"]').click();
+    assert.equal(await settingsModal.locator('#tplList option').count(), 24);
+    await page.keyboard.press('Escape');
+    await settingsModal.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(context.pages().length, pagesBefore);
+
     // 直接點擊清單列內的「預擬辦」開啟抽屜並鎖定該案
     await page.locator('.speed30-row-btn.primary').first().click();
     assert.equal(await host.locator('#panel').isVisible(), true);

@@ -1,0 +1,326 @@
+import {ROLES, loadTemplates, saveTemplates, importTemplates, exportTemplates} from '../modules/templates/templates.js';
+import {assertLocalEndpoint} from '../modules/ai/provider.js';
+import {getSettings, setSettings} from '../shared/storage.js';
+
+const MODAL_ID = 'speed30-settings-modal';
+
+async function sendRuntime(msg) {
+  try {
+    return await chrome.runtime.sendMessage(msg);
+  } catch {
+    return { ok: false, error: '無法連線至擴充功能背景服務' };
+  }
+}
+
+export function closeSettingsModal() {
+  document.getElementById(MODAL_ID)?.remove();
+}
+
+export function isSettingsModalOpen() {
+  return !!document.getElementById(MODAL_ID);
+}
+
+export async function openSettingsModal({ onSaved } = {}) {
+  closeSettingsModal();
+
+  const host = document.createElement('div');
+  host.id = MODAL_ID;
+  host.style.cssText = 'position:fixed;inset:0;z-index:2147483645';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    :host{font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
+    *{box-sizing:border-box}
+    .backdrop{position:fixed;inset:0;background:rgba(15,35,60,.45);display:flex;align-items:center;justify-content:center;padding:18px}
+    .dialog{width:min(760px,94vw);max-height:88vh;background:#f4f7fb;border:1px solid #cddceb;border-radius:12px;box-shadow:0 16px 48px rgba(15,35,60,.32);display:flex;flex-direction:column;overflow:hidden}
+    .header{background:#2c4f85;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .header h2{margin:0;font-size:16px}
+    .close-btn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:6px;padding:4px 10px;font:600 13px/1.2 inherit;cursor:pointer}
+    .close-btn:hover{background:rgba(255,255,255,.3)}
+    .tabs{display:flex;gap:6px;padding:8px 16px;background:#e9f0f8;border-bottom:1px solid #d4e2f0}
+    .tab{border:0;border-radius:999px;padding:6px 14px;background:transparent;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
+    .tab.active{background:#2c4f85;color:#fff}
+    .content{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+    .pane{display:flex;flex-direction:column;gap:10px}
+    .pane[hidden]{display:none}
+    .card{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+    .card h3{margin:0;font-size:14px;color:#2c4f85}
+    .notice{margin:0;font-size:12px;line-height:1.5;color:#35516c;background:#edf4fc;border:1px solid #c7d9ec;border-radius:6px;padding:8px 10px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .tpl-layout{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start}
+    @media(max-width:680px){.grid2,.tpl-layout{grid-template-columns:1fr}}
+    .field{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+    .field label{font-weight:600;color:#244476}
+    .check-row{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#244476;cursor:pointer}
+    input[type="text"],input[type="password"],input[type="number"],select,textarea{width:100%;padding:7px 9px;border:1px solid #bfd2e6;border-radius:6px;font:inherit;font-size:13px;background:#fff;color:#14283b}
+    textarea{min-height:84px;resize:vertical}
+    #tplList{min-height:290px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    button.primary{border:1px solid #2c4f85;border-radius:5px;padding:7px 13px;background:#2c4f85;color:#fff;font:600 13px/1.2 inherit;cursor:pointer}
+    button.primary:hover{background:#223f6b}
+    button.secondary,label.file-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid #c5d7ea;border-radius:5px;padding:7px 12px;background:#fff;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
+    button.secondary:hover,label.file-btn:hover{background:#edf4fc;border-color:#2c4f85}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
+    .status{margin:0;font-size:12.5px;color:#244476;min-height:18px;white-space:pre-wrap}
+    @media(prefers-color-scheme:dark){
+      .dialog{background:#141f2b;border-color:#354d66;color:#eef4f8}
+      .tabs{background:#1b2a3a;border-color:#354d66}
+      .tab{color:#b9d0e8}
+      .tab.active{background:#2f5d9f;color:#fff}
+      .card{background:#1c2b3b;border-color:#354d66}
+      .card h3,.field label,.check-row,.status{color:#d5e6f8}
+      .notice{background:#153047;border-color:#2d5678;color:#d5e6f8}
+      input[type="text"],input[type="password"],input[type="number"],select,textarea{background:#101923;color:#eef4f8;border-color:#445e78}
+      button.secondary,label.file-btn{background:#233548;color:#dce9f7;border-color:#445e78}
+    }
+  </style>
+  <div class="backdrop" id="backdrop">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="header">
+        <h2 id="modalTitle">個人設定與簽辦範本（同頁設定）</h2>
+        <button type="button" class="close-btn" id="closeModal" aria-label="關閉設定視窗">✕ 關閉</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="general" role="tab" aria-selected="true">個人與本機 AI 設定</button>
+        <button type="button" class="tab" data-tab="templates" role="tab" aria-selected="false">簽辦範本管理</button>
+      </div>
+      <div class="content">
+        <section class="pane" data-pane="general">
+          <div class="card">
+            <h3>基本與介面設定</h3>
+            <div class="grid2">
+              <div class="field"><label for="mRole">職務</label><select id="mRole"></select></div>
+              <div class="field"><label for="mSide">工作抽屜預設停靠位置</label><select id="mSide"><option value="right">畫面右側</option><option value="left">畫面左側</option></select></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>本機 AI 模型擴充（選配，預設關閉）</h3>
+            <p class="notice">依專案資安規範僅支援本機模型端點（127.0.0.1／localhost，如 Ollama、LM Studio），禁止將真實公文傳送至外部雲端 AI（ChatGPT／Gemini）。本機 Token 僅暫存本次瀏覽器工作階段不落盤。</p>
+            <label class="check-row"><input id="mAiEnabled" type="checkbox"> 啟用本機 AI 輔助草稿</label>
+            <div class="grid2">
+              <div class="field"><label for="mAiProtocol">本機 API 協定</label><select id="mAiProtocol"><option value="ollama">Ollama 原生（/api/chat）</option><option value="openai-local">OpenAI 相容本機 API（/v1/chat/completions）</option></select></div>
+              <div class="field"><label for="mAiModel">模型名稱</label><input id="mAiModel" type="text" placeholder="gemma3:4b"></div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label for="mAiEndpoint">本機端點網址（限 localhost / 127.0.0.1）</label><input id="mAiEndpoint" type="text" placeholder="http://127.0.0.1:11434"></div>
+              <div class="field"><label for="mAiToken">本機驗證 Token（選填）</label><input id="mAiToken" type="password" autocomplete="off" placeholder="未設驗證時請留空"></div>
+            </div>
+            <div class="toolbar">
+              <button type="button" class="primary" id="mSaveSettings">儲存設定並套用</button>
+              <button type="button" class="secondary" id="mTestAi">測試本機模型連線</button>
+              <button type="button" class="secondary" id="mOpenFullOptions" title="初次授權本機 AI 權限時可開啟完整選項頁">授權本機權限頁</button>
+            </div>
+            <p class="status" id="mAiStatus" role="status"></p>
+          </div>
+        </section>
+
+        <section class="pane" data-pane="templates" hidden>
+          <div class="card">
+            <div class="toolbar">
+              <button type="button" class="primary" id="mNewTpl">新增範本</button>
+              <button type="button" class="secondary" id="mExportTpl">匯出 JSON</button>
+              <label class="file-btn">匯入 JSON <input id="mImportTpl" type="file" accept="application/json,.json" hidden></label>
+            </div>
+            <div class="tpl-layout">
+              <select id="tplList" size="12" aria-label="簽辦範本清單"></select>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div class="grid2">
+                  <div class="field"><label for="tName">範本名稱</label><input id="tName" type="text"></div>
+                  <div class="field"><label for="tDept">適用處室</label><input id="tDept" type="text"></div>
+                </div>
+                <div class="field"><label for="tKeywords">關鍵字（逗號分隔）</label><input id="tKeywords" type="text"></div>
+                <div class="field"><label for="tContent">擬辦內容</label><textarea id="tContent"></textarea></div>
+                <div class="grid2">
+                  <div class="field"><label for="tCls">建議分類號</label><input id="tCls" type="text"></div>
+                  <div class="field"><label for="tCase">建議案次號</label><input id="tCase" type="text"></div>
+                </div>
+                <div class="grid2">
+                  <div class="field"><label for="tLevel">建議決行層級</label><input id="tLevel" type="text"></div>
+                  <div class="field"><label for="tCounter">建議會辦單位（逗號分隔）</label><input id="tCounter" type="text"></div>
+                </div>
+                <div class="grid2">
+                  <label class="check-row"><input id="tFav" type="checkbox"> 加入常用</label>
+                  <div class="field"><label for="tOrder">排序</label><input id="tOrder" type="number"></div>
+                </div>
+                <div class="toolbar">
+                  <button type="button" class="primary" id="mSaveTpl">儲存此範本</button>
+                  <button type="button" class="secondary" id="mDelTpl">刪除此範本</button>
+                </div>
+              </div>
+            </div>
+            <p class="status" id="mTplStatus" role="status"></p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>`;
+
+  const $ = id => root.getElementById(id);
+  let items = [];
+  let activeId = '';
+
+  const switchTab = tab => {
+    for (const b of root.querySelectorAll('.tab')) {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    }
+    for (const p of root.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== tab;
+  };
+  for (const b of root.querySelectorAll('.tab')) b.onclick = () => switchTab(b.dataset.tab);
+
+  const renderTemplates = () => {
+    const list = $('tplList');
+    list.replaceChildren(...items.map(t => new Option(`${t.favorite ? '★ ' : ''}${t.name}（${t.useCount || 0}次）`, t.id)));
+    if (activeId) list.value = activeId;
+  };
+  const showTemplate = () => {
+    const t = items.find(x => x.id === activeId);
+    if (!t) return;
+    $('tName').value = t.name || '';
+    $('tDept').value = t.department || '';
+    $('tKeywords').value = (t.keywords || []).join(',');
+    $('tContent').value = t.content || '';
+    $('tCls').value = t.classification || '';
+    $('tCase').value = t.caseNumber || '';
+    $('tLevel').value = t.approvalLevel || '';
+    $('tCounter').value = (t.countersign || []).join(',');
+    $('tFav').checked = !!t.favorite;
+    $('tOrder').value = t.order ?? 0;
+  };
+
+  $('closeModal').onclick = closeSettingsModal;
+  $('backdrop').onclick = e => { if (e.target === $('backdrop')) closeSettingsModal(); };
+  $('mOpenFullOptions').onclick = () => sendRuntime({ type: 'OPEN_EXTENSION_PAGE', page: 'options/index.html' });
+
+  $('mSaveSettings').onclick = async () => {
+    const aiEnabled = $('mAiEnabled').checked;
+    const aiProtocol = $('mAiProtocol').value;
+    const aiEndpoint = $('mAiEndpoint').value.trim() || 'http://127.0.0.1:11434';
+    const aiModel = $('mAiModel').value.trim() || 'gemma3:4b';
+    try {
+      assertLocalEndpoint(aiEndpoint);
+      await setSettings({
+        role: $('mRole').value,
+        panelSide: $('mSide').value,
+        aiEnabled,
+        aiProtocol,
+        aiEndpoint,
+        aiModel
+      });
+      await sendRuntime({ type: 'SET_LOCAL_AI_TOKEN', token: $('mAiToken').value });
+      $('mAiStatus').textContent = aiEnabled
+        ? `設定已儲存並即時套用（本機 AI：${aiEndpoint}；若瀏覽器尚未授權本機端點可點「授權本機權限頁」）。`
+        : '設定已儲存並即時套用（AI 維持關閉）。';
+      onSaved?.();
+    } catch (e) {
+      $('mAiStatus').textContent = `儲存失敗：${e.message || e}`;
+    }
+  };
+
+  $('mTestAi').onclick = async () => {
+    const endpoint = $('mAiEndpoint').value.trim();
+    const protocol = $('mAiProtocol').value;
+    const model = $('mAiModel').value.trim();
+    const token = $('mAiToken').value.trim();
+    try {
+      assertLocalEndpoint(endpoint);
+      $('mAiStatus').textContent = '測試本機模型連線中…';
+      const res = await sendRuntime({ type: 'AI_TEST_LOCAL', endpoint, protocol, model, token });
+      if (!res?.ok) throw Error(res?.error || '本機連線失敗');
+      const models = res.result?.models?.length ? `可用模型：${res.result.models.slice(0, 6).join('、')}` : '端點回應正常';
+      $('mAiStatus').textContent = `本機連線成功（${res.result.protocol}）｜${models}`;
+    } catch (e) {
+      $('mAiStatus').textContent = `連線失敗：${e.message || e}`;
+    }
+  };
+
+  $('tplList').onchange = () => { activeId = $('tplList').value; showTemplate(); };
+  $('mNewTpl').onclick = () => {
+    activeId = crypto.randomUUID();
+    for (const id of ['tName', 'tDept', 'tKeywords', 'tContent', 'tCls', 'tCase', 'tLevel', 'tCounter', 'tOrder']) $(id).value = '';
+    $('tFav').checked = false;
+    $('tName').focus();
+  };
+  $('mSaveTpl').onclick = async () => {
+    const tpl = {
+      id: activeId || crypto.randomUUID(),
+      name: $('tName').value,
+      department: $('tDept').value,
+      keywords: $('tKeywords').value.split(',').map(x => x.trim()).filter(Boolean),
+      content: $('tContent').value,
+      classification: $('tCls').value,
+      caseNumber: $('tCase').value,
+      approvalLevel: $('tLevel').value,
+      countersign: $('tCounter').value.split(',').map(x => x.trim()).filter(Boolean),
+      favorite: $('tFav').checked,
+      order: +$('tOrder').value || 0,
+      useCount: items.find(x => x.id === activeId)?.useCount || 0,
+      roles: ROLES
+    };
+    try {
+      items = [...items.filter(x => x.id !== tpl.id), tpl];
+      items = await saveTemplates(items);
+      activeId = tpl.id;
+      renderTemplates();
+      $('mTplStatus').textContent = '範本已儲存並即時生效。';
+      onSaved?.();
+    } catch (e) {
+      $('mTplStatus').textContent = String(e.message || e);
+    }
+  };
+  $('mDelTpl').onclick = async () => {
+    if (!activeId || !confirm('確定刪除此範本？')) return;
+    items = await saveTemplates(items.filter(x => x.id !== activeId));
+    activeId = items[0]?.id || '';
+    renderTemplates();
+    showTemplate();
+    $('mTplStatus').textContent = '已刪除範本。';
+    onSaved?.();
+  };
+  $('mExportTpl').onclick = () => {
+    const url = URL.createObjectURL(new Blob([exportTemplates(items)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'speed30-templates.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('mTplStatus').textContent = '已匯出範本 JSON。';
+  };
+  $('mImportTpl').onchange = async () => {
+    const file = $('mImportTpl').files?.[0];
+    if (!file) return;
+    try {
+      const incoming = importTemplates(await file.text());
+      if (!confirm(`確認匯入 ${incoming.length} 筆範本並取代目前範本？`)) return;
+      items = await saveTemplates(incoming);
+      activeId = items[0]?.id || '';
+      renderTemplates();
+      showTemplate();
+      $('mTplStatus').textContent = `已匯入 ${incoming.length} 筆範本並即時生效。`;
+      onSaved?.();
+    } catch (e) {
+      $('mTplStatus').textContent = `匯入失敗：${e.message || e}`;
+    }
+  };
+
+  document.body.append(host);
+
+  const [settings, tokenRes, loadedTemplates] = await Promise.all([
+    getSettings(),
+    sendRuntime({ type: 'GET_LOCAL_AI_TOKEN' }),
+    loadTemplates()
+  ]);
+  $('mRole').replaceChildren(...ROLES.map(r => new Option(r, r)));
+  $('mRole').value = settings.role || '文書人員';
+  $('mSide').value = settings.panelSide === 'left' ? 'left' : 'right';
+  $('mAiEnabled').checked = !!settings.aiEnabled;
+  $('mAiProtocol').value = settings.aiProtocol || 'ollama';
+  $('mAiEndpoint').value = settings.aiEndpoint || 'http://127.0.0.1:11434';
+  $('mAiModel').value = settings.aiModel || 'gemma3:4b';
+  $('mAiToken').value = tokenRes?.ok ? (tokenRes.token || '') : '';
+
+  items = loadedTemplates;
+  activeId = items[0]?.id || '';
+  renderTemplates();
+  showTemplate();
+}
