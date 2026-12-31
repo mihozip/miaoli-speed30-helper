@@ -4,7 +4,7 @@ import {readGrid, getGrid, getGridRows} from '../adapters/miaoli-speed30/grid.js
 import {inspectCountersign, openDocument, previewDocument} from '../adapters/miaoli-speed30/workflow.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {isEditorPage} from './page-detector.js';
-import {openSettingsModal, closeSettingsModal, isSettingsModalOpen} from './settings-modal.js';
+import {openSettingsModal, openWorkspaceModal, closeSettingsModal, isSettingsModalOpen} from './settings-modal.js';
 import {loadTemplates, saveTemplates, recommendTemplates} from '../modules/templates/templates.js';
 import {AI_TASKS, buildPromptPayload} from '../modules/ai/provider.js';
 import {getSettings, setSettings} from '../shared/storage.js';
@@ -776,10 +776,10 @@ export function mountToolbar() {
         deadline: doc.deadline || '',
         attachments
       };
-      chrome.runtime.sendMessage({ type: 'OPEN_CONVERTER', draft }).catch(() => {});
+      await openWorkspaceModal({ tab: 'converter', draft });
       msg.textContent = action === 'calendar'
-        ? '已開啟轉換預覽頁並暫帶摘要欄位；請確認活動日期後自行下載 ICS。'
-        : '已開啟轉換預覽頁並暫帶摘要欄位；請確認公告草稿（不自動發布）。';
+        ? '已於同頁開啟轉換預覽並暫帶摘要欄位；請確認活動日期後下載 ICS 或建立日曆。'
+        : '已於同頁開啟轉換預覽並暫帶摘要欄位；請確認公告草稿（不自動發布）。';
       return;
     }
 

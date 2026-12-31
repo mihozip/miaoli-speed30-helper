@@ -2,7 +2,7 @@ import {getGrid, getGridRows, getGridColumnIndices, readGrid} from '../adapters/
 import {isEditorPage} from './page-detector.js';
 import {getSettings} from '../shared/storage.js';
 import {openPanelForDocument, openPanelTab, triggerToolbarAction, togglePanel, setInlineBarMounted, refreshToolbarStatus, syncDockSide} from './toolbar.js';
-import {openSettingsModal, closeSettingsModal} from './settings-modal.js';
+import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
 
 const BAR_ID = 'speed30-inline-bar';
 const ROW_STYLE_ID = 'speed30-row-style';
@@ -108,10 +108,10 @@ function buildInlineBar(mode, docCount) {
     getSettings().then(s => { if (aiBtn) aiBtn.hidden = !s.aiEnabled; }).catch(() => {});
   } else {
     addBtn('清單預擬辦', 'tab:list', docCount);
-    addBtn('公文轉換／ZIP', 'page:converter/index.html');
-    addBtn('歸檔核對', 'page:archive/index.html');
+    addBtn('公文轉換／ZIP', 'modal:converter');
+    addBtn('歸檔核對', 'modal:archive');
     addBtn('欄位診斷', 'action:diagnostics');
-    addBtn('設定與範本', 'settings');
+    addBtn('設定與範本', 'modal:general');
   }
 
   root.querySelector('.bar').addEventListener('click', e => {
@@ -119,10 +119,13 @@ function buildInlineBar(mode, docCount) {
     const cmd = btn?.dataset?.cmd;
     if (!cmd) return;
     if (cmd === 'toggle') { togglePanel(); return; }
-    if (cmd === 'settings') { openSettingsModal({ onSaved: async () => { await syncDockSide(); syncInlineUI(); refreshToolbarStatus(); } }); return; }
+    if (cmd === 'settings' || cmd.startsWith('modal:')) {
+      const targetTab = cmd === 'settings' ? 'general' : cmd.slice(6);
+      openWorkspaceModal({ tab: targetTab, onSaved: async () => { await syncDockSide(); syncInlineUI(); refreshToolbarStatus(); } });
+      return;
+    }
     if (cmd.startsWith('tab:')) { openPanelTab(cmd.slice(4)); return; }
-    if (cmd.startsWith('action:')) { triggerToolbarAction(cmd.slice(7)); return; }
-    if (cmd.startsWith('page:')) { openExtensionPage(cmd.slice(5)); }
+    if (cmd.startsWith('action:')) { triggerToolbarAction(cmd.slice(7)); }
   });
 
   return host;

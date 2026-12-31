@@ -143,9 +143,9 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     assert.equal(await page.locator('.speed30-row-secret').count(), 1);
     assert.equal(await page.locator('.speed30-row-btn.primary').count(), 1);
 
-    // 測試點擊內嵌工具條「設定與範本」改為同頁跳出 Modal，且本機 AI 進階區預設收合
+    // 測試點擊內嵌工具條「設定與範本」、「公文轉換／ZIP」、「歸檔核對」全部同頁跳出，零開新分頁
     const pagesBefore = context.pages().length;
-    await inlineBar.locator('[data-cmd="settings"]').click();
+    await inlineBar.locator('[data-cmd="modal:general"]').click();
     const settingsModal = page.locator('#speed30-settings-modal');
     await settingsModal.waitFor({ timeout: 3000 });
     assert.equal(context.pages().length, pagesBefore);
@@ -161,9 +161,20 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     await settingsModal.locator('#mSaveSettings').click();
     await settingsModal.locator('.tab[data-tab="templates"]').click();
     assert.equal(await settingsModal.locator('#tplList option').count(), 24);
+    await settingsModal.locator('.tab[data-tab="archive"]').click();
+    await settingsModal.locator('#archiveFrame').waitFor({ state: 'visible', timeout: 3000 });
+    assert.match(await settingsModal.locator('#archiveFrame').getAttribute('src'), /archive\/index\.html$/);
     await page.keyboard.press('Escape');
     await settingsModal.waitFor({ state: 'detached', timeout: 3000 });
     assert.equal(context.pages().length, pagesBefore);
+
+    // 清單頁直接點內嵌工具條「公文轉換／ZIP」與「歸檔核對」也皆同頁跳出
+    await inlineBar.locator('[data-cmd="modal:converter"]').click();
+    await settingsModal.waitFor({ timeout: 3000 });
+    assert.match(await settingsModal.locator('#converterFrame').getAttribute('src'), /converter\/index\.html$/);
+    assert.equal(context.pages().length, pagesBefore);
+    await page.keyboard.press('Escape');
+    await settingsModal.waitFor({ state: 'detached', timeout: 3000 });
 
     // 直接點擊清單列內的「預擬辦」開啟抽屜並鎖定該案
     await page.locator('.speed30-row-btn.primary').first().click();
@@ -212,15 +223,21 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     assert.match(await host.locator('#drawer').textContent(), /已偵測到原站「會辦」入口按鈕/);
 
     await host.locator('.tab-btn[data-tab="tools"]').click();
-    const converterPromise = context.waitForEvent('page');
+    const pagesBeforeConvert = context.pages().length;
     await host.locator('[data-action="announcement"]').click();
-    const converterPage = await converterPromise;
-    await converterPage.waitForLoadState('domcontentloaded');
-    await converterPage.waitForFunction(() => document.getElementById('title').value.includes('虛構資訊安全研習通知'), null, { timeout: 3000 });
-    assert.equal(await converterPage.locator('#agency').inputValue(), '虛構縣府教育處');
-    const draftAfter = await converterPage.evaluate(() => chrome.storage.session.get('speed30ConverterDraft'));
-    assert.equal(draftAfter.speed30ConverterDraft, undefined);
-    await converterPage.close();
+    await settingsModal.waitFor({ timeout: 4000 });
+    assert.equal(context.pages().length, pagesBeforeConvert);
+    const convFrame = page.frameLocator('#speed30-settings-modal #converterFrame');
+    await convFrame.locator('#title').waitFor({ timeout: 4000 });
+    await page.waitForFunction(() => {
+      const f = document.getElementById('speed30-settings-modal')?.shadowRoot?.getElementById('converterFrame');
+      return f && f.src.endsWith('converter/index.html');
+    });
+    assert.equal(await convFrame.locator('#title').inputValue(), '虛構資訊安全研習通知');
+    assert.equal(await convFrame.locator('#agency').inputValue(), '虛構縣府教育處');
+    await page.keyboard.press('Escape');
+    await settingsModal.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(context.pages().length, pagesBeforeConvert);
 
     // 4. 驗證 Editor 同源 Memo iframe 填入（透過內嵌工具條直接按「快速擬辦」）且子框架不重複掛載
     await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/?mock=1');

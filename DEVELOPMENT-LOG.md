@@ -1,5 +1,9 @@
 # 開發紀錄
 
+## v1.0.10 全功能單頁同頁整合視窗（零開新分頁）（2026-12-31）
+
+依使用者回饋「所有的功能都在一頁中跳出，不要開新分頁」，將同頁彈窗升級為四合一整合視窗（`個人設定`、`簽辦範本`、`公文轉換／ZIP`、`歸檔核對`），包含內嵌工具條、工作抽屜（含轉公告／日曆）及瀏覽器 Popup 導覽連結皆優先於目前公文頁面內同頁跳出，不再另開新分頁。`manifest.json` 僅於限苗栗網域之 `web_accessible_resources` 增列 `converter/*`、`archive/*`、`assets/*`，零新增危險權限。`npm test` 17 項全數通過，打包為 `speed30-helper-miaoli-v1.0.10.zip`。
+
 ## v1.0.9 本機 AI 區塊預設收納並隱藏未啟用之 AI 按鈕（2026-12-31）
 
 依使用者回饋「本機 AI 模型擴充（選配，預設關閉）預設收納，需要再展開以免造成老師困擾」，於同頁設定彈窗（`content/settings-modal.js`）與完整選項頁（`options/index.html`、`options/options.js`）皆將本機 AI 區塊改為預設收合之 `<details>` 折疊區（僅在已啟用或點擊時展開），並於 `aiEnabled === false` 時隱藏內嵌工具條與抽屜內的 AI 按鈕。`npm test` 17 項全數通過，打包為 `speed30-helper-miaoli-v1.0.9.zip`。

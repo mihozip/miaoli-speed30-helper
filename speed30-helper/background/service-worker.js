@@ -157,6 +157,28 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
           priority: 1
         });
         return { ok: true };
+      case 'SET_CONVERTER_DRAFT': {
+        if (sender.tab?.url?.startsWith(`${BASE}/SPEED30/`)) {
+          const draft = sanitizeDraft(msg.draft);
+          if (draft) await setConverterDraft(draft);
+        }
+        return { ok: true };
+      }
+      case 'OPEN_WORKSPACE_MODAL': {
+        const allowedTabs = new Set(['general', 'templates', 'converter', 'archive']);
+        const tabName = allowedTabs.has(msg.tab) ? msg.tab : 'general';
+        const tabs = (await chrome.tabs.query({ url: `${BASE}/SPEED30/*` })).sort((a, b) => Number(b.active) - Number(a.active));
+        for (const tab of tabs) {
+          try {
+            const r = await chrome.tabs.sendMessage(tab.id, { type: 'SPEED30_OPEN_MODAL', tab: tabName }, { frameId: 0 });
+            if (r?.ok) {
+              await chrome.tabs.update(tab.id, { active: true });
+              return { ok: true, inPage: true };
+            }
+          } catch {}
+        }
+        return { ok: false, inPage: false };
+      }
       case 'OPEN_CONVERTER': {
         if (sender.tab?.url?.startsWith(`${BASE}/SPEED30/`)) {
           const draft = sanitizeDraft(msg.draft);

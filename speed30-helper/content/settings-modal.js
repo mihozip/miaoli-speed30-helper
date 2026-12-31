@@ -20,8 +20,12 @@ export function isSettingsModalOpen() {
   return !!document.getElementById(MODAL_ID);
 }
 
-export async function openSettingsModal({ onSaved } = {}) {
+export async function openWorkspaceModal({ tab = 'general', draft = null, onSaved } = {}) {
   closeSettingsModal();
+
+  if (tab === 'converter' && draft) {
+    await sendRuntime({ type: 'SET_CONVERTER_DRAFT', draft });
+  }
 
   const host = document.createElement('div');
   host.id = MODAL_ID;
@@ -30,18 +34,21 @@ export async function openSettingsModal({ onSaved } = {}) {
   root.innerHTML = `<style>
     :host{font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
     *{box-sizing:border-box}
-    .backdrop{position:fixed;inset:0;background:rgba(15,35,60,.45);display:flex;align-items:center;justify-content:center;padding:18px}
-    .dialog{width:min(760px,94vw);max-height:88vh;background:#f4f7fb;border:1px solid #cddceb;border-radius:12px;box-shadow:0 16px 48px rgba(15,35,60,.32);display:flex;flex-direction:column;overflow:hidden}
-    .header{background:#2c4f85;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-    .header h2{margin:0;font-size:16px}
+    .backdrop{position:fixed;inset:0;background:rgba(15,35,60,.48);display:flex;align-items:center;justify-content:center;padding:16px}
+    .dialog{width:min(960px,95vw);height:min(86vh,780px);background:#f4f7fb;border:1px solid #cddceb;border-radius:12px;box-shadow:0 16px 48px rgba(15,35,60,.34);display:flex;flex-direction:column;overflow:hidden}
+    .header{background:#2c4f85;color:#fff;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+    .header h2{margin:0;font-size:15.5px}
     .close-btn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:6px;padding:4px 10px;font:600 13px/1.2 inherit;cursor:pointer}
     .close-btn:hover{background:rgba(255,255,255,.3)}
-    .tabs{display:flex;gap:6px;padding:8px 16px;background:#e9f0f8;border-bottom:1px solid #d4e2f0}
+    .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px;background:#e9f0f8;border-bottom:1px solid #d4e2f0;flex:none}
     .tab{border:0;border-radius:999px;padding:6px 14px;background:transparent;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
     .tab.active{background:#2c4f85;color:#fff}
-    .content{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+    .content{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+    .content.frame-mode{padding:0;overflow:hidden}
     .pane{display:flex;flex-direction:column;gap:10px}
+    .pane.frame-pane{flex:1;height:100%;gap:0}
     .pane[hidden]{display:none}
+    .embed-frame{width:100%;height:100%;border:0;background:#fff;flex:1}
     .card{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
     .card h3{margin:0;font-size:14px;color:#2c4f85}
     .notice{margin:0;font-size:12px;line-height:1.5;color:#35516c;background:#edf4fc;border:1px solid #c7d9ec;border-radius:6px;padding:8px 10px}
@@ -84,15 +91,17 @@ export async function openSettingsModal({ onSaved } = {}) {
   <div class="backdrop" id="backdrop">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="header">
-        <h2 id="modalTitle">個人設定與簽辦範本（同頁設定）</h2>
-        <button type="button" class="close-btn" id="closeModal" aria-label="關閉設定視窗">✕ 關閉</button>
+        <h2 id="modalTitle">公文小助手｜同頁整合視窗</h2>
+        <button type="button" class="close-btn" id="closeModal" aria-label="關閉視窗">✕ 關閉</button>
       </div>
       <div class="tabs" role="tablist">
-        <button type="button" class="tab active" data-tab="general" role="tab" aria-selected="true">個人與本機 AI 設定</button>
-        <button type="button" class="tab" data-tab="templates" role="tab" aria-selected="false">簽辦範本管理</button>
+        <button type="button" class="tab" data-tab="general" role="tab" aria-selected="false">個人設定</button>
+        <button type="button" class="tab" data-tab="templates" role="tab" aria-selected="false">簽辦範本</button>
+        <button type="button" class="tab" data-tab="converter" role="tab" aria-selected="false">公文轉換／ZIP</button>
+        <button type="button" class="tab" data-tab="archive" role="tab" aria-selected="false">歸檔核對</button>
       </div>
-      <div class="content">
-        <section class="pane" data-pane="general">
+      <div class="content" id="modalContent">
+        <section class="pane" data-pane="general" hidden>
           <div class="card">
             <h3>基本與介面設定</h3>
             <div class="grid2">
@@ -119,7 +128,6 @@ export async function openSettingsModal({ onSaved } = {}) {
               </div>
               <div class="toolbar">
                 <button type="button" class="secondary" id="mTestAi">測試本機模型連線</button>
-                <button type="button" class="secondary" id="mOpenFullOptions" title="初次授權本機 AI 權限時可開啟完整選項頁">授權本機權限頁</button>
               </div>
             </div>
           </details>
@@ -162,6 +170,14 @@ export async function openSettingsModal({ onSaved } = {}) {
             <p class="status" id="mTplStatus" role="status"></p>
           </div>
         </section>
+
+        <section class="pane frame-pane" data-pane="converter" hidden>
+          <iframe id="converterFrame" class="embed-frame" title="公文轉換與預覽"></iframe>
+        </section>
+
+        <section class="pane frame-pane" data-pane="archive" hidden>
+          <iframe id="archiveFrame" class="embed-frame" title="待歸檔公文核對"></iframe>
+        </section>
       </div>
     </div>
   </div>`;
@@ -170,13 +186,24 @@ export async function openSettingsModal({ onSaved } = {}) {
   let items = [];
   let activeId = '';
 
-  const switchTab = tab => {
+  const ensureFrame = name => {
+    const frame = $(name === 'converter' ? 'converterFrame' : 'archiveFrame');
+    if (frame && !frame.src) {
+      frame.src = chrome.runtime.getURL(name === 'converter' ? 'converter/index.html' : 'archive/index.html');
+    }
+  };
+
+  const switchTab = targetTab => {
+    const resolved = ['general', 'templates', 'converter', 'archive'].includes(targetTab) ? targetTab : 'general';
     for (const b of root.querySelectorAll('.tab')) {
-      const on = b.dataset.tab === tab;
+      const on = b.dataset.tab === resolved;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', String(on));
     }
-    for (const p of root.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== tab;
+    for (const p of root.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== resolved;
+    const isFrame = resolved === 'converter' || resolved === 'archive';
+    $('modalContent').classList.toggle('frame-mode', isFrame);
+    if (isFrame) ensureFrame(resolved);
   };
   for (const b of root.querySelectorAll('.tab')) b.onclick = () => switchTab(b.dataset.tab);
 
@@ -202,7 +229,6 @@ export async function openSettingsModal({ onSaved } = {}) {
 
   $('closeModal').onclick = closeSettingsModal;
   $('backdrop').onclick = e => { if (e.target === $('backdrop')) closeSettingsModal(); };
-  $('mOpenFullOptions').onclick = () => sendRuntime({ type: 'OPEN_EXTENSION_PAGE', page: 'options/index.html' });
 
   $('mSaveSettings').onclick = async () => {
     const aiEnabled = $('mAiEnabled').checked;
@@ -221,7 +247,7 @@ export async function openSettingsModal({ onSaved } = {}) {
       });
       await sendRuntime({ type: 'SET_LOCAL_AI_TOKEN', token: $('mAiToken').value });
       $('mAiStatus').textContent = aiEnabled
-        ? `設定已儲存並即時套用（本機 AI：${aiEndpoint}；若瀏覽器尚未授權本機端點可點「授權本機權限頁」）。`
+        ? `設定已儲存並即時套用（本機 AI：${aiEndpoint}）。`
         : '設定已儲存並即時套用（AI 維持關閉）。';
       onSaved?.();
     } catch (e) {
@@ -316,6 +342,7 @@ export async function openSettingsModal({ onSaved } = {}) {
   };
 
   document.body.append(host);
+  switchTab(tab);
 
   const [settings, tokenRes, loadedTemplates] = await Promise.all([
     getSettings(),
@@ -336,4 +363,8 @@ export async function openSettingsModal({ onSaved } = {}) {
   activeId = items[0]?.id || '';
   renderTemplates();
   showTemplate();
+}
+
+export function openSettingsModal(opts = {}) {
+  return openWorkspaceModal({ ...opts, tab: opts.tab || 'general' });
 }

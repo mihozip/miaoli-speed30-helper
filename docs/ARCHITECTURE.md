@@ -45,3 +45,7 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 ## v1.0.8
 
 - 新增 `content/settings-modal.js` 提供 Shadow DOM 隔離之同頁設定與範本管理 Modal，於 SPEED30 頁面內點擊「設定與範本」直接置中跳出並透過 `onSaved` 即時更新面板狀態，不另開新分頁；保留 `options/index.html` 供擴充功能管理頁使用。
+
+## v1.0.10
+
+- `content/settings-modal.js` 擴充 `openWorkspaceModal()`，整合「個人設定」、「簽辦範本」、「公文轉換／ZIP（內嵌 `converter/index.html`）」、「歸檔核對（內嵌 `archive/index.html`）」四頁籤於單一同頁彈窗；`popup/popup.js` 與工具條／抽屜皆改為優先觸發同頁彈窗，開啟歸檔案件時自動關閉彈窗。

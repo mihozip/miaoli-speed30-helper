@@ -2,8 +2,9 @@ import {pageState, isEditorPage} from './page-detector.js';
 import {readGrid, getGrid, getGridRows} from '../adapters/miaoli-speed30/grid.js';
 import {openDocument} from '../adapters/miaoli-speed30/workflow.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
-import {mountToolbar, refreshToolbarStatus} from './toolbar.js';
+import {mountToolbar, refreshToolbarStatus, syncDockSide} from './toolbar.js';
 import {syncInlineUI, unmountInlineUI} from './inline-ui.js';
+import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
 
 let lastState = '', lastSignature = '', timer = null;
 
@@ -68,11 +69,23 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
     }
     return;
   }
+  if (msg?.type === 'SPEED30_OPEN_MODAL') {
+    if (window === top) {
+      openWorkspaceModal({
+        tab: msg.tab || 'general',
+        onSaved: async () => { await syncDockSide(); syncInlineUI(); refreshToolbarStatus(); }
+      });
+      respond({ ok: true });
+    }
+    return;
+  }
   if (msg?.type !== 'SPEED30_OPEN_VISIBLE_ITEM') return;
   const grid = getGrid();
   const docs = readGrid();
   const rows = getGridRows(grid);
   const index = docs?.findIndex(d => d.id === msg.id) ?? -1;
   const entry = index >= 0 ? rows[index] : null;
-  respond({ ok: !!entry && (openDocument(entry.lockedRow) || openDocument(entry.row)) });
+  const ok = !!entry && (openDocument(entry.lockedRow) || openDocument(entry.row));
+  if (ok) closeSettingsModal();
+  respond({ ok });
 });

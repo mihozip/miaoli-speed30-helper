@@ -118,5 +118,15 @@ diagnostic.onclick = async () => {
 
 el('test').onclick = () => message('TEST_REMINDER');
 el('copy').onclick = () => navigator.clipboard.writeText(filtered.map(d => `${d.subject || ''}\t${d.agency || ''}\t${d.deadline || ''}`).join('\n'));
+for (const link of document.querySelectorAll('nav a')) {
+  link.addEventListener('click', async e => {
+    const href = link.getAttribute('href') || '';
+    const tab = href.includes('converter') ? 'converter' : href.includes('archive') ? 'archive' : 'general';
+    e.preventDefault();
+    const res = await chrome.runtime.sendMessage({ type: 'OPEN_WORKSPACE_MODAL', tab }).catch(() => null);
+    if (res?.ok) { window.close(); return; }
+    chrome.tabs.create({ url: new URL(href, location.href).href });
+  });
+}
 for (const id of ['search', 'agency', 'category', 'sort']) el(id).addEventListener(id === 'sort' || id === 'category' ? 'change' : 'input', render);
 refresh();
