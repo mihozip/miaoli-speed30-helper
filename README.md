@@ -1,4 +1,6 @@
-# SPEED30 公文小助手｜苗栗縣學校版（v1.0.11）
+# SPEED30 公文小助手｜苗栗縣學校版（v1.0.12）
+
+> 開發者：**苗栗縣永貞國小彭智標開發**
 
 專為苗栗縣各級學校行政人員設計的 **Chrome / Microsoft Edge（Manifest V3）** 瀏覽器擴充功能，適用苗栗縣 SPEED30 公文管理整合系統（`https://od30.miaoli.gov.tw/SPEED30/*`）。
 
@@ -9,7 +11,7 @@
 ## 快速安裝（3 分鐘完成）
 
 ### 方式一：直接下載安裝包（推薦，免用 Git）
-1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.0.11.zip`**。
+1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.0.12.zip`**。
 2. 將 ZIP 解壓縮到電腦中固定的資料夾（例如 `D:\speed30-helper-miaoli`，**之後請勿刪除或移動該資料夾**）。
 3. 開啟瀏覽器擴充功能管理頁：
    - **Chrome**：網址列輸入 `chrome://extensions/`

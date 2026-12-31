@@ -71,7 +71,8 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.0.11');
+  assert.equal(m.version, '1.0.12');
+  assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(m.host_permissions, ['https://od30.miaoli.gov.tw/SPEED30/*']);
   assert.deepEqual(m.optional_host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
   assert.equal(m.content_scripts[0].all_frames, true);

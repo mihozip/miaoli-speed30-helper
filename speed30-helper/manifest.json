@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "SPEED30 公文小助手｜苗栗學校版",
-  "version": "1.0.11",
-  "description": "苗栗縣學校公文檢查、工作面板與人工確認輔助工具。",
+  "version": "1.0.12",
+  "author": "苗栗縣永貞國小彭智標",
+  "description": "苗栗縣學校公文檢查、工作面板與人工確認輔助工具（苗栗縣永貞國小彭智標開發）。",
   "permissions": ["storage", "alarms", "notifications"],
   "host_permissions": ["https://od30.miaoli.gov.tw/SPEED30/*"],
   "optional_host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],

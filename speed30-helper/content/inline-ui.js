@@ -75,7 +75,7 @@ function buildInlineBar(mode, docCount) {
     <button type="button" class="brand" data-cmd="toggle">公文小助手</button>
     <div id="btns" style="display:contents"></div>
     <span class="spacer"></span>
-    <span class="hint">人工確認輔助｜不自動送出</span>
+    <span class="hint">人工確認輔助｜不自動送出｜苗栗縣永貞國小彭智標開發</span>
   </div>`;
 
   const btns = root.getElementById('btns');

@@ -1,6 +1,6 @@
-# 開發驗收清單（v1.0.11）
+# 開發驗收清單（v1.0.12）
 
-最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方。已完成 v1.0.11 預設正中央左右雙欄大視窗與公文文號列快捷鈕，並同步發佈 GitHub Release `v1.0.11`。
+最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方（苗栗縣永貞國小彭智標開發）。已完成 v1.0.12 版本開發者備註並同步發佈 GitHub Release。
 
 狀態：[ ] 未開始、[~] 開發中、[x] 已完成並通過離線測試、[!] 待實機驗證、[-] 受阻。`[x]` 不代表苗栗正式站驗證。
 

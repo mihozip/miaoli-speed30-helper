@@ -572,7 +572,7 @@ export function mountToolbar() {
         </section>
       </div>
       <div class="footer">
-        <p id="message" role="status">正式存檔、簽核、會辦與歸檔請於 SPEED30 畫面人工確認。</p>
+        <p id="message" role="status">正式存檔、簽核、會辦與歸檔請於 SPEED30 畫面人工確認（v1.0.12｜苗栗縣永貞國小彭智標開發）。</p>
       </div>
     </aside>
   </div>`;
