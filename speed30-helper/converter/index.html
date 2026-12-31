@@ -2,27 +2,54 @@
 <html lang="zh-Hant">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>公文轉換預覽</title><link rel="stylesheet" href="../assets/app.css"></head>
 <body>
-<header><h1>公文轉換預覽</h1><small>本機處理；所有擷取欄位均須人工核對。</small></header>
+<header><h1>公文轉換預覽</h1><small>純本機處理；支援 PDF、公文 ZIP、純文字解析、頁內預覽、Email 與 Google 日曆草稿，所有欄位均須人工核對。</small></header>
 <main>
-  <section class="card"><h2>匯入本機 PDF</h2><input id="pdf" type="file" accept="application/pdf,.pdf"><button id="parse">解析 PDF</button><p id="parseStatus" role="status"></p></section>
-  <section class="card"><h2>公告草稿</h2>
-    <div class="row"><label for="title">公告標題</label><input id="title"></div>
+  <section class="card">
+    <h2>匯入公文資料（純本機）</h2>
+    <div class="row"><label for="pdf">匯入本機 PDF</label><input id="pdf" type="file" accept="application/pdf,.pdf"><button id="parse">解析 PDF</button></div>
+    <div class="row"><label for="zipFile">匯入公文 ZIP 壓縮包（自動濾除 .di/.sw 並分揀本文與附件）</label><input id="zipFile" type="file" accept="application/zip,.zip"><button id="parseZip" class="secondary">解壓並解析 ZIP</button></div>
+    <div class="row"><label for="rawText">直接貼上公文純文字（支援寬字距與開會通知單）</label><textarea id="rawText" placeholder="貼上公文主旨、開會事由、說明、時間、地點與網址…"></textarea><button id="parseText" class="secondary">從純文字擷取欄位</button></div>
+    <p id="parseStatus" role="status"></p>
+    <div id="zipFilesList"></div>
+  </section>
+
+  <section id="previewCard" class="card" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2>本機檔案頁內預覽（PDF／ODF／圖片）</h2>
+      <button id="closePreview" class="secondary" type="button">關閉預覽</button>
+    </div>
+    <div id="filePreviewBox"></div>
+  </section>
+
+  <section class="card"><h2>公告、Email 與行事曆草稿</h2>
+    <div class="row"><label for="title">公告標題／主旨</label><input id="title"></div>
+    <div class="row"><label for="speed">速別</label><select id="speed"><option value="">未指定</option><option value="普通件">普通件</option><option value="速件">速件</option><option value="最速件">最速件</option></select></div>
     <div class="row"><label for="agency">來文機關</label><input id="agency"></div>
     <div class="row"><label for="number">發文字號</label><input id="number"></div>
     <div class="row"><label for="issuedDate">發文日期</label><input id="issuedDate"></div>
     <div class="row"><label for="deadline">辦理期限／報名期限</label><input id="deadline"></div>
-    <div class="row"><label for="eventDate">活動日期</label><input id="eventDate"></div>
-    <div class="row"><label for="eventPlace">活動地點</label><input id="eventPlace"></div>
+    <div class="row"><label for="eventDate">活動／開會日期時間</label><input id="eventDate"></div>
+    <div class="row"><label for="eventPlace">活動／開會地點</label><input id="eventPlace"></div>
     <div class="row"><label for="department">發布處室</label><input id="department"></div>
-    <div class="row"><label for="body">公告內容</label><textarea id="body"></textarea></div>
+    <div class="row"><label for="body">公告／說明內容</label><textarea id="body"></textarea></div>
     <div class="row"><label for="links">相關連結（每行一筆網址）</label><textarea id="links"></textarea></div>
     <div class="row"><label for="attachments">附件清單（每行一筆）</label><textarea id="attachments"></textarea></div>
+    <div class="row"><label for="emailRecipients">Email 轉寄對象（可選，逗號分隔）</label><input id="emailRecipients" placeholder="例：a@example.edu.tw, b@example.edu.tw"></div>
     <button id="preview">產生預覽</button><div id="rendered"></div>
     <h2>無障礙 HTML 原始碼</h2><pre id="html"></pre>
-    <div class="toolbar"><button id="copy">複製公告</button><button id="copyHtml" class="secondary">複製 HTML</button><button id="copyLine" class="secondary">複製 LINE 通知</button><button id="ics" class="secondary">下載 ICS</button></div>
+    <div class="toolbar">
+      <button id="copy">複製公告</button>
+      <button id="copyHtml" class="secondary">複製 HTML</button>
+      <button id="copyLine" class="secondary">複製 LINE 通知</button>
+      <button id="copyEmail" class="secondary">複製 Email 草稿</button>
+      <button id="openMailto" class="secondary">開啟郵件草稿</button>
+      <button id="openGcal" class="secondary">開啟 Google 日曆</button>
+      <button id="ics" class="secondary">下載 ICS</button>
+    </div>
     <p id="message" role="status"></p>
   </section>
-  <section class="card"><h2>本機附件命名</h2><input id="localFiles" type="file" multiple>
+
+  <section class="card"><h2>本機附件命名與預覽</h2><input id="localFiles" type="file" multiple>
     <select id="namingFormat" aria-label="附件命名格式"><option value="flat">民國年月日_來文機關_發文字號_附件名稱</option><option value="folder">年度/月份/公文主旨/附件名稱（命名清單）</option></select>
     <button id="rename">產生命名清單</button><button id="copyNames" class="secondary">複製命名清單</button><div id="renameResults"></div>
   </section>

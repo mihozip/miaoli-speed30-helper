@@ -24,3 +24,9 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 
 - `content/toolbar.js` 改建為可收合之側邊抽屜工作面板（`top: 56px` 避開原站頂部列、支援左右側停靠與 `Esc` 收合），於清單頁與 Editor 頁依頁面狀態自動切換「清單預擬辦」與「簽辦輔助」分頁。
 - 新增 `speed30PendingOpinionDraft`（僅存 `chrome.storage.session`、30 分鐘過期、登出清除），支援從清單頁預選擬辦草稿並於開啟 Editor 後人工核對確認填入；原站明細讀取僅採可見 DOM（`readSlideDetail`），不存取未驗證後端 API，並排除 Kendo 表頭 `<th>` 誤判。
+
+## v1.0.5
+
+- 新增 `modules/attachments/zip.js`（純原生 `DecompressionStream` 解壓與 `.di`/`.sw` 濾除）與 `modules/preview/viewer.js`（PDF Canvas、ODF XML 安全 DOM 渲染與受管 ObjectURL 圖片預覽）。
+- 擴充 `modules/pdf/parse.js`（`readPDFBytes`、寬字距與開會通知單欄位、安全網址擷取）、`modules/announcement/draft.js`（`emailDraft` 與收件人正規化）及 `modules/calendar/ics.js`（`LOCATION` 與 `googleCalendarUrl`）。
+- 側邊面板套用範本後若有分類號／案次號／決行層級／會辦設定，顯示唯讀對照卡供人工輸入核對。

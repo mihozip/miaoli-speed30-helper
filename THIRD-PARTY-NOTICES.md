@@ -2,7 +2,9 @@
 
 ## 打包內容
 
-`speed30-helper/assets/vendor/pdf.min.js` 與 `pdf.worker.min.js` 取自 [pdfjs-dist 6.5.438](https://www.npmjs.com/package/pdfjs-dist) 在桃園參考專案的隨附產物，原作者 Mozilla Foundation，授權 Apache License 2.0；完整授權文字隨包放在 `assets/vendor/pdfjs-LICENSE.txt`。本專案自行撰寫其餘應用程式邏輯，未複製參考專案的業務程式碼。
+`speed30-helper/assets/vendor/pdf.min.js` 與 `pdf.worker.min.js` 取自 [pdfjs-dist 6.5.438](https://www.npmjs.com/package/pdfjs-dist) 在桃園參考專案的隨附產物，原作者 Mozilla Foundation，授權 Apache License 2.0；完整授權文字隨包放在 `assets/vendor/pdfjs-LICENSE.txt`。
+
+v1.0.5 新增的純原生 ZIP 解壓分揀（`modules/attachments/zip.js`）與 ODF／PDF 本機頁內預覽（`modules/preview/viewer.js`）以獨立 ES Module 撰寫，其公文 ZIP `.di`/`.sw` 濾除與 `DecompressionStream` 設計思路參考自 [imshikar/tn-school-gongwen-autofill](https://github.com/imshikar/tn-school-gongwen-autofill) 與 [cagoooo/tw-school-gongwen-autofill](https://github.com/cagoooo/tw-school-gongwen-autofill)（MIT License，Copyright (c) 2026 阿凱老師／桃園市龍潭區石門國民小學）。本專案其餘模組邏輯均自行撰寫。
 
 開發測試依賴 Playwright 1.66.1，授權 Apache License 2.0；位於 `node_modules/`，**不包含於擴充功能 ZIP**。
 

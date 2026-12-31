@@ -59,6 +59,38 @@ function samplePDF() {
   return Buffer.from(pdf);
 }
 
+function makeStoredZip(files) {
+  const enc = new TextEncoder();
+  const locals = [], centrals = [];
+  let offset = 0;
+  for (const { name, data } of files) {
+    const nameBytes = enc.encode(name);
+    const body = data instanceof Uint8Array ? data : enc.encode(String(data));
+    const local = new Uint8Array(30 + nameBytes.length + body.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+    lv.setUint32(18, body.length, true); lv.setUint32(22, body.length, true); lv.setUint16(26, nameBytes.length, true);
+    local.set(nameBytes, 30); local.set(body, 30 + nameBytes.length);
+    locals.push(local);
+    const central = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+    cv.setUint32(20, body.length, true); cv.setUint32(24, body.length, true); cv.setUint16(28, nameBytes.length, true); cv.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const cdSize = centrals.reduce((s, a) => s + a.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  const total = new Uint8Array(offset + cdSize + 22);
+  let p = 0;
+  for (const part of [...locals, ...centrals, eocd]) { total.set(part, p); p += part.length; }
+  return Buffer.from(total);
+}
+
 test('離線模擬站與擴充功能整合', async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
@@ -118,6 +150,32 @@ test('離線模擬站與擴充功能整合', async () => {
     await page.locator('#parse').click();
     await page.waitForFunction(() => !document.querySelector('#parseStatus').textContent.includes('解析中'));
     assert.match(await page.locator('#parseStatus').textContent(), /擷取完成/);
+
+    // 測試純文字開會通知單擷取
+    await page.locator('#rawText').fill('速　別：最速件\n開 會 事 由：虛構資訊會議\n開 會 時 間：115/12/31 10:00\n開 會 地 點：虛構會議室\n說　明：請詳見 https://example.edu.tw/info');
+    await page.locator('#parseText').click();
+    assert.equal(await page.locator('#title').inputValue(), '虛構資訊會議');
+    assert.equal(await page.locator('#speed').inputValue(), '最速件');
+    assert.equal(await page.locator('#eventPlace').inputValue(), '虛構會議室');
+    assert.equal(await page.locator('#links').inputValue(), 'https://example.edu.tw/info');
+
+    // 測試本機 ZIP 解壓分揀與 ODT 頁內安全預覽
+    const odtZip = makeStoredZip([{ name: 'content.xml', data: '<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text><text:p>虛構ODT計畫內文</text:p></office:text></office:body></office:document-content>' }]);
+    const gongwenZip = makeStoredZip([
+      { name: '115E0001-1.pdf', data: samplePDF() },
+      { name: '115E0001.di', data: '<di/>' },
+      { name: '虛構實施計畫.odt', data: odtZip }
+    ]);
+    await page.locator('#zipFile').setInputFiles({ name: 'gongwen.zip', mimeType: 'application/zip', buffer: gongwenZip });
+    await page.locator('#parseZip').click();
+    await page.waitForFunction(() => document.querySelector('#parseStatus').textContent.includes('ZIP 解壓完成'));
+    assert.match(await page.locator('#parseStatus').textContent(), /附件 1 份/);
+    assert.match(await page.locator('#attachments').inputValue(), /虛構實施計畫\.odt/);
+    await page.locator('#zipFilesList .doc').nth(1).locator('button', { hasText: '頁內預覽' }).click();
+    await page.waitForFunction(() => document.querySelector('#filePreviewBox').textContent.includes('虛構ODT計畫內文'));
+    assert.equal(await page.locator('#previewCard').isVisible(), true);
+    await page.locator('#closePreview').click();
+    assert.equal(await page.locator('#previewCard').isHidden(), true);
 
     // Kendo 鎖定欄 + 分離表頭 + DecisionDate（決存）+ 民國 7 碼日期
     const lockedParsed = await page.evaluate(async () => {

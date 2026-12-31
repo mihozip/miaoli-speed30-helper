@@ -6,21 +6,75 @@ import {importTemplates, exportTemplates, recommendTemplates, DEFAULT_TEMPLATES}
 import {extractFields} from '../speed30-helper/modules/pdf/parse.js';
 import {accessibleAnnouncement} from '../speed30-helper/modules/accessibility/html.js';
 import {attachmentNames} from '../speed30-helper/modules/attachments/naming.js';
+import {unzipBuffer, classifyZipEntries} from '../speed30-helper/modules/attachments/zip.js';
+import {detectFileKind, extractOdfTextBlocks} from '../speed30-helper/modules/preview/viewer.js';
+import {createDraft, emailDraft} from '../speed30-helper/modules/announcement/draft.js';
 import {fillOpinion} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
 import {sanitizeToken, sanitizePath} from '../speed30-helper/adapters/miaoli-speed30/diagnostics.js';
 import {looksLikeLogin, parseCount} from '../speed30-helper/background/probe.js';
-import {makeICS} from '../speed30-helper/modules/calendar/ics.js';
+import {makeICS, googleCalendarUrl} from '../speed30-helper/modules/calendar/ics.js';
 import {notifyIfMissed} from '../speed30-helper/background/scheduler.js';
+
+function makeStoredZip(files) {
+  const enc = new TextEncoder();
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const { name, data } of files) {
+    const nameBytes = enc.encode(name);
+    const body = data instanceof Uint8Array ? data : enc.encode(String(data));
+    const local = new Uint8Array(30 + nameBytes.length + body.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint32(18, body.length, true);
+    lv.setUint32(22, body.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    local.set(nameBytes, 30);
+    local.set(body, 30 + nameBytes.length);
+    locals.push(local);
+
+    const central = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint32(20, body.length, true);
+    cv.setUint32(24, body.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const cdSize = centrals.reduce((s, a) => s + a.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  const total = new Uint8Array(offset + cdSize + 22);
+  let p = 0;
+  for (const part of [...locals, ...centrals, eocd]) { total.set(part, p); p += part.length; }
+  return total;
+}
 
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.0.4');
+  assert.equal(m.version, '1.0.5');
   assert.deepEqual(m.host_permissions, ['https://od30.miaoli.gov.tw/SPEED30/*']);
   assert.equal(m.content_scripts[0].all_frames, true);
   assert(!m.permissions.includes('debugger'));
   assert(!m.permissions.includes('all_urls'));
+  assert(!m.permissions.includes('nativeMessaging'));
 });
 
 test('日期與期限', () => {
@@ -40,15 +94,47 @@ test('範本匯入匯出與關鍵字推薦', () => {
   assert.throws(() => importTemplates('{"bad":1}'));
 });
 
-test('PDF 文字欄位擷取', () => {
+test('PDF 與純文字欄位擷取（含寬字距、開會通知單與網址）', () => {
   const x = extractFields('來文機關：苗栗縣虛構教育處 發文字號：測字第001號 發文日期：115年12月31日 主旨：虛構研習活動 說明：請參加 活動地點：模擬教室');
   assert.equal(x.agency, '苗栗縣虛構教育處');
   assert.equal(x.number, '測字第001號');
   assert.equal(x.subject, '虛構研習活動');
   assert.equal(x.eventPlace, '模擬教室');
+
+  const meeting = extractFields('速　別：最速件\n發 文 機 關：虛構苗栗教育處\n開 會 事 由：虛構校務會議\n開 會 時 間：115年12月31日 14:00\n開 會 地 點：虛構視聽教室\n說　明：請至 https://example.edu.tw/register 報名。');
+  assert.equal(meeting.speed, '最速件');
+  assert.equal(meeting.subject, '虛構校務會議');
+  assert.equal(meeting.eventDate, '115年12月31日 14:00');
+  assert.equal(meeting.eventPlace, '虛構視聽教室');
+  assert.deepEqual(meeting.links, ['https://example.edu.tw/register']);
 });
 
-test('HTML 安全清理及附件命名', () => {
+test('本機 ZIP 解壓與公文附件分揀', async () => {
+  const mainBytes = new TextEncoder().encode('%PDF-1.4 main');
+  const zip = makeStoredZip([
+    { name: '115E0001-1.pdf', data: mainBytes },
+    { name: '115E0001-2.pdf', data: mainBytes },
+    { name: '115E0001.di', data: '<di/>' },
+    { name: '實施計畫.odt', data: 'fake-odt' }
+  ]);
+  const entries = await unzipBuffer(zip);
+  assert.equal(entries.length, 4);
+  const { mainPdf, attachments, skipped } = classifyZipEntries(entries);
+  assert.equal(mainPdf.name, '115E0001-1.pdf');
+  assert.deepEqual(attachments.map(a => a.name), ['實施計畫.odt']);
+  assert.equal(skipped.length, 2);
+});
+
+test('檔案類型辨識與 ODF 文字安全抽取', () => {
+  assert.equal(detectFileKind('a.bin', new Uint8Array([0x25, 0x50, 0x44, 0x46])), 'pdf');
+  assert.equal(detectFileKind('a.bin', new Uint8Array([0x89, 0x50, 0x4e, 0x47])), 'image');
+  assert.equal(detectFileKind('計畫.odt', new Uint8Array([1, 2, 3, 4])), 'odt');
+  assert.equal(detectFileKind('test.exe', new Uint8Array([0, 0, 0, 0])), 'unsupported');
+  const blocks = extractOdfTextBlocks('<office:document-content><text:p>虛構計畫第一段</text:p><text:p>虛構計畫第二段</text:p></office:document-content>', 'odt');
+  assert.deepEqual(blocks.paragraphs, ['虛構計畫第一段', '虛構計畫第二段']);
+});
+
+test('HTML 安全清理、附件命名與 Email 轉寄草稿', () => {
   const html = accessibleAnnouncement({ title: '<script>alert(1)</script>', body: '<img src=x onerror=alert(1)>', links: [{ url: 'javascript:alert(1)', label: '壞連結' }] });
   assert(!html.includes('<script>'));
   assert(!html.includes('<img'));
@@ -56,6 +142,12 @@ test('HTML 安全清理及附件命名', () => {
   assert.equal(safeFilename('a<>:b?.pdf'), 'a___b_.pdf');
   const names = attachmentNames(['a.pdf', 'a.pdf'], { date: '115/12/31', agency: '測試機關', number: '測字/001' });
   assert.notEqual(names[0], names[1]);
+
+  const draft = createDraft({ title: '虛構填報', speed: '最速件', agency: '虛構教育處', attachments: ['簡章.pdf'] });
+  const mail = emailDraft(draft, { recipients: 'a@example.edu.tw、b@example.edu.tw，bad-email' });
+  assert.equal(mail.subject, '【最速件】虛構填報');
+  assert.deepEqual(mail.to, ['a@example.edu.tw', 'b@example.edu.tw']);
+  assert.match(mail.mailtoUrl, /^mailto:a%40example\.edu\.tw,b%40example\.edu\.tw\?/);
 });
 
 test('登入失效及數量解析', () => {
@@ -89,8 +181,13 @@ test('既有內容保護、取消及不自動送出', () => {
   assert(!/\.submit\(|\.click\(/.test(source));
 });
 
-test('ICS 產生', () => {
-  assert.match(makeICS({ title: '虛構研習', date: '115/12/31' }), /DTSTART;VALUE=DATE:20261231/);
+test('ICS 與 Google 日曆連結產生', () => {
+  const ics = makeICS({ title: '虛構研習', date: '115年12月31日 14:00', location: '虛構教室' });
+  assert.match(ics, /DTSTART;VALUE=DATE:20261231/);
+  assert.match(ics, /LOCATION:虛構教室/);
+  const gcal = googleCalendarUrl({ title: '虛構研習', date: '115/12/31', location: '虛構教室' });
+  assert.match(gcal, /^https:\/\/calendar\.google\.com\/calendar\/render\?/);
+  assert.match(gcal, /dates=20261231%2F20270101/);
 });
 
 test('舊版漏檢提醒：工作日、時段與不重複', async () => {

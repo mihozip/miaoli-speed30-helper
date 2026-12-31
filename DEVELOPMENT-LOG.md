@@ -1,5 +1,27 @@
 # 開發紀錄
 
+## v1.0.5 本機 ZIP／ODF 預覽、進階文字解析、Email／Google 日曆與範本對照卡（2026-12-31）
+
+依使用者回饋持續補強與臺南版間可安全落地的實用功能；自動按下正式歸檔／自動傳送下一關／自動決行依現行 `AGENTS.md` 與 `REQUIREMENTS.md` 資安要求保留不實作，所有正式行政行為維持人工確認。
+
+**本次完成事項**
+
+1. **純原生本機 ZIP 解壓分揀（`modules/attachments/zip.js`）**
+   - 使用瀏覽器內建 `DecompressionStream` 解壓 stored／deflate ZIP（零外部依賴，內建 200 MB 與 200 檔上限、UTF-8／Big5 檔名解碼、加密檔阻擋）。
+   - 自動濾除 `.di`/`.sw` 電子交換檔與重複本文 PDF，區分本文與附件，並自動解析本文 PDF 欄位。
+2. **本機頁內檔案安全預覽（`modules/preview/viewer.js`）**
+   - 支援 PDF（以內建 PDF.js 逐頁 Canvas 渲染）、ODF（`.odt`／`.ods`／`.odp` 解壓 `content.xml` 以 DOM `textContent` 安全渲染，零 `innerHTML`）、以及常見圖片（ObjectURL 自動清理）。
+3. **進階公文文字解析、Email 轉寄草稿與 Google 日曆（`modules/pdf/parse.js`、`modules/announcement/draft.js`、`modules/calendar/ics.js`、`converter/`）**
+   - 支援「直接貼上公文純文字」、寬字距標籤（`主　旨：`、`開 會 事 由：`、`發 文 機 關：` 等）、開會通知單欄位與內文安全 HTTP(S) 網址自動擷取。
+   - 新增純本機 Email 轉寄草稿（自動標註 `【最速件】`／`【速件】`、正規化全形逗號收件人、支援複製與 `mailto:` 草稿開啟，不自動寄出）。
+   - 新增「開啟 Google 日曆」連結產生器（含活動地點與日期區間，由人工於 Google 日曆確認儲存）並強化 `.ics` 支援 `LOCATION:`。
+4. **側邊工作面板「範本行政欄位對照卡」（`content/toolbar.js`）**
+   - 套用含有分類號、案次號、決行層級或建議會辦單位的範本時，於面板顯示對照卡供承辦人人工核對輸入（不自動推定或送出）。
+
+**測試與打包**
+- `npm test` **16 項全部通過、0 失敗**。
+- 以 `python tools/build-package.py` 建立 `speed30-helper-miaoli-v1.0.5.zip`（保留 v0.4、v1.0.0～v1.0.4 安裝包）。
+
 ## v1.0.4 側邊工作面板重構與清單頁預擬辦（2026-12-31）
 
 依使用者回饋「右下角浮動面板視覺與操作不便、希望在清單列表（`https://od30.miaoli.gov.tw/SPEED30/#`）即可直接讀取公文內容並擬辦」，重構整個內嵌 UI 並打通清單預擬辦至 Editor 帶入流程。所有測試於離線模擬與 Playwright Chromium 未封裝載入環境通過（`npm test` 14 項通過、0 失敗），**苗栗正式站實機效果仍待驗證**。

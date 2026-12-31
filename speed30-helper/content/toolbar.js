@@ -571,6 +571,22 @@ export function mountToolbar() {
         current.useCount = (current.useCount || 0) + 1;
         await saveTemplates(all);
       }
+      const refLines = [
+        chosen.classification && `建議分類號：${chosen.classification}`,
+        chosen.caseNumber && `建議案次號：${chosen.caseNumber}`,
+        chosen.approvalLevel && `建議決行層級：${chosen.approvalLevel}`,
+        chosen.countersign?.length && `建議會辦單位：${chosen.countersign.join('、')}`
+      ].filter(Boolean);
+      if (refLines.length) {
+        clearDrawer();
+        const cardTitle = document.createElement('h3');
+        cardTitle.textContent = `範本「${chosen.name}」行政欄位對照卡`;
+        const refText = document.createElement('p');
+        refText.className = 'meta';
+        refText.textContent = `${refLines.join('\n')}\n（請於 SPEED30 原站自行核對與輸入，本工具不自動推定或送出）`;
+        drawer.append(cardTitle, refText);
+        drawer.hidden = false;
+      }
       msg.textContent = `已將草稿填入「${target.label}」；請自行檢查、儲存及傳送。`;
     } else {
       msg.textContent = result.reason || '未填入擬辦草稿。';
