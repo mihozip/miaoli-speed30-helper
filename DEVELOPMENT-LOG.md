@@ -1,5 +1,20 @@
 # 開發紀錄
 
+## v1.2.1 前端版本更新檢查按鈕與 Windows 一鍵下載更新工具（2026-12-31）
+
+依使用者回饋「針對資訊能力較弱的老師提供更方便安裝方式，並於前端提供版本更新按鈕」，實作以下功能：
+
+1. **唯讀版本更新檢查模組與服務（`modules/update/checker.js`、`background/service-worker.js`）**
+   - 支援語意化版本比對、官方 GitHub 網址白名單（嚴格限定 `https://github.com/mihozip/miaoli-speed30-helper/`）與 8 秒逾時保護；以 `credentials: 'omit'` 查詢公開 Releases API，**不新增任何額外權限、不傳送任何公文或個人資料**。
+2. **前端「檢查版本更新」按鈕（`popup/`、`content/settings-modal.js`、`options/`）**
+   - 於 Popup、同頁整合視窗「個人設定」及選項頁皆提供「檢查版本更新」按鈕；發現新版時直接提供一鍵下載最新 ZIP 按鈕與 3 步驟白話更新指引（設定與範本保留）。
+3. **Windows 免管理員一鍵安裝／更新腳本（`tools/install-or-update-windows.bat`、`tools/install-or-update.ps1`）**
+   - 自動下載最新官方 ZIP、驗證含 `manifest.json` 後更新至固定目錄 `%LOCALAPPDATA%\SPEED30-Helper\speed30-helper`，自動複製路徑到剪貼簿並開啟資料夾。
+
+**測試與發佈**
+- `npm test` **19 項全部通過、0 失敗**。
+- 打包 `speed30-helper-miaoli-v1.2.1.zip` 並發佈 GitHub Release `v1.2.1`。
+
 ## v1.2.0 苗栗縣學校集中化網站（ssin.mlc.edu.tw）公告草稿介接與合規檢查（2026-12-31）
 
 依《苗栗縣學校集中化網站學校端操作手冊（1091221）》與使用者提供之去識別化「新增消息（`/Manage/NewsData/AD_Data.php`）」空白表單結構，完成苗栗校網公告整備與按需授權介接：

@@ -1,17 +1,24 @@
-# SPEED30 公文小助手｜苗栗縣學校版（v1.2.0）
+# SPEED30 公文小助手｜苗栗縣學校版（v1.2.1）
 
 > 開發者：**苗栗縣永貞國小彭智標開發**
 
 專為苗栗縣各級學校行政人員設計的 **Chrome / Microsoft Edge（Manifest V3）** 瀏覽器擴充功能，適用苗栗縣 SPEED30 公文管理整合系統（`https://od30.miaoli.gov.tw/SPEED30/*`），並支援選配介接苗栗縣學校集中化網站（`https://ssin.mlc.edu.tw`）公告草稿帶入。
 
-> **重要說明**：目前所有自動化測試（18 項）皆於離線模擬站與 Playwright 環境通過；部分苗栗正式站欄位、DocNet 回寫、原站附件下載端點、實際簽辦流程及苗栗校網實機授權帶入流程仍列於 [docs/PENDING-VERIFICATION.md](docs/PENDING-VERIFICATION.md) **待實機驗證**。所有正式存檔、簽核、會辦送出、決行、歸檔與校網公告發布（確定新增），一律保留承辦人於原系統人工確認。
+> **重要說明**：目前所有自動化測試（19 項）皆於離線模擬站與 Playwright 環境通過；部分苗栗正式站欄位、DocNet 回寫、原站附件下載端點、實際簽辦流程及苗栗校網實機授權帶入流程仍列於 [docs/PENDING-VERIFICATION.md](docs/PENDING-VERIFICATION.md) **待實機驗證**。所有正式存檔、簽核、會辦送出、決行、歸檔與校網公告發布（確定新增），一律保留承辦人於原系統人工確認。
 
 ---
 
 ## 快速安裝（3 分鐘完成）
 
-### 方式一：直接下載安裝包（推薦，免用 Git）
-1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.2.0.zip`**。
+### 方式一：Windows 一鍵自動下載與更新工具（最推薦給一般老師）
+1. 下載本專案 `tools/` 目錄中的 **`install-or-update-windows.bat`** 與 **`install-or-update.ps1`** 放同一個資料夾（或下載整份專案 ZIP 解壓）。
+2. 點兩下執行 **`install-or-update-windows.bat`**（**免系統管理員權限**）：程式會自動抓取 GitHub 最新版並解壓至固定資料夾 `%LOCALAPPDATA%\SPEED30-Helper\speed30-helper`，並自動把資料夾路徑複製到剪貼簿。
+3. 開啟瀏覽器擴充功能頁（Chrome：`chrome://extensions/`／Edge：`edge://extensions/`）：
+   - **首次安裝**：開啟「開發人員模式」→ 點「載入未封裝項目」→ 按 `Ctrl+V` 貼上路徑並選取資料夾即完成。
+   - **日後更新**：只要再雙擊一次 `install-or-update-windows.bat`，再到擴充功能頁點一下 **「重新載入（↻）」** 就完成更新，原本的設定與自訂範本全部保留！
+
+### 方式二：手動下載安裝包（免用 Git）
+1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.2.1.zip`**。
 2. 將 ZIP 解壓縮到電腦中固定的資料夾（例如 `D:\speed30-helper-miaoli`，**之後請勿刪除或移動該資料夾**）。
 3. 開啟瀏覽器擴充功能管理頁：
    - **Chrome**：網址列輸入 `chrome://extensions/`
@@ -20,9 +27,9 @@
 5. 點擊 **「載入未封裝項目」**，選擇解壓縮後的 **`speed30-helper`** 資料夾（內含 `manifest.json` 那一層）。
 6. 將「SPEED30 公文小助手」釘選在瀏覽器工具列上，重新整理苗栗公文系統即可開始使用。
 
-> **日後更新方式**：下載新版 ZIP 解壓覆蓋原資料夾，再到 `chrome://extensions/` 點一下擴充功能的 **「重新載入（↻）」** 即可，已設定的職務與自訂範本會保留。
+> **檢查版本更新**：直接在瀏覽器右上角小助手 Popup 或公文頁「設定與範本 → 個人設定」點擊 **「檢查版本更新」**，即可一鍵確認最新版號並直接下載最新安裝包（僅於手動點擊時連線 GitHub 公開版本 API，不傳送任何公文資料）。
 
-### 方式二：開發者使用 Git
+### 方式三：開發者使用 Git
 ```bash
 git clone https://github.com/mihozip/miaoli-speed30-helper.git
 cd miaoli-speed30-helper

@@ -112,3 +112,12 @@ npm test 共 13 項通過。清單翻頁維持待辦讀取且無工具列。Chro
 - 未封裝擴充功能 Playwright 端對端測試：驗證 `SET_SCHOOLWEB_DRAFT` 明確拒絕密件公文、一般非密件可暫存至 `storage.session` 並清除，以及 `manifest.json` 維持最小權限（`optional_host_permissions` 含 `https://ssin.mlc.edu.tw/*`）。
 
 限制：尚未於真實 `https://ssin.mlc.edu.tw/Manage/NewsData/AD_Data.php` 正式站完成實機授權與帶入驗收。
+
+## v1.2.1
+
+測試日期：2026-12-31。命令：`npm test`。結果：**19 項通過、0 失敗**。
+
+新增與擴充之離線驗證項目：
+- 版本更新檢查單元測試：語意化版本比對（含 `1.10.0 > 1.2.1`）、官方 GitHub 下載網址白名單（拒絕外部網域與 `javascript:`）、模擬新版／已最新／斷線逾時之友善處理。
+- 未封裝擴充功能 Playwright 端對端測試：驗證 Popup、Options 與同頁「設定與範本」視窗均顯示 `v1.2.1` 與「檢查版本更新」按鈕，且 `manifest.json` 零新增外部主機權限。
+- Windows 一鍵更新腳本 `tools/install-or-update.ps1` 通過 PowerShell AST 語法檢查與 UTF-8 BOM 編碼確認。

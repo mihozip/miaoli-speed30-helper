@@ -8,6 +8,7 @@ import {
 import {createProvider, LocalProvider} from '../modules/ai/provider.js';
 import {BASE, SCHOOLWEB_BASE} from '../shared/constants.js';
 import {SCHOOLWEB_PERMISSION_PATTERN, SCHOOLWEB_NEWS_URL, safeHttpUrl} from '../modules/announcement/schoolweb.js';
+import {checkLatestRelease, isAllowedReleaseUrl, RELEASES_PAGE_URL} from '../modules/update/checker.js';
 
 const SCHOOLWEB_SCRIPT_ID = 'miaoli-schoolweb-news';
 
@@ -202,6 +203,18 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       case 'OPEN_SCHOOLWEB_NEWS': {
         if (!isAllowedAiSender(sender)) throw Error('來源不符');
         await chrome.tabs.create({ url: SCHOOLWEB_NEWS_URL });
+        return { ok: true };
+      }
+      case 'CHECK_UPDATE': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        const currentVersion = chrome.runtime.getManifest?.().version || '0.0.0';
+        const result = await checkLatestRelease({ currentVersion });
+        return { ok: true, result };
+      }
+      case 'OPEN_RELEASE_URL': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        const target = isAllowedReleaseUrl(msg.url) ? msg.url : RELEASES_PAGE_URL;
+        await chrome.tabs.create({ url: target });
         return { ok: true };
       }
       case 'GET_LOCAL_AI_TOKEN': {

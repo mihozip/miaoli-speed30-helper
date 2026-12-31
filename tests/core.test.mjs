@@ -13,6 +13,9 @@ import {createDraft, emailDraft} from '../speed30-helper/modules/announcement/dr
 import {
   hasChineseChar, suggestChineseFilename, validateSchoolWebFiles, normalizeSchoolWebDate, buildSchoolWebDraft
 } from '../speed30-helper/modules/announcement/schoolweb.js';
+import {
+  compareVersions, isAllowedReleaseUrl, parseReleasePayload, checkLatestRelease
+} from '../speed30-helper/modules/update/checker.js';
 import {assertLocalEndpoint, redactWithReport, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
 import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
@@ -74,7 +77,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.2.0');
+  assert.equal(m.version, '1.2.1');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(m.host_permissions, ['https://od30.miaoli.gov.tw/SPEED30/*']);
   assert.deepEqual(m.optional_host_permissions, ['http://127.0.0.1/*', 'http://localhost/*', 'https://ssin.mlc.edu.tw/*']);
@@ -207,6 +210,52 @@ test('苗栗校網公告整備、中文檔名／ODF／10MB 合規檢查與禁止
   const newsFormSrc = readFileSync('speed30-helper/adapters/miaoli-schoolweb/news-form.js', 'utf8');
   assert(!/\.submit\(/.test(newsFormSrc));
   assert(!/BtnAdd|確定新增/.test(newsFormSrc));
+});
+
+test('版本更新檢查：語意化版本比較、官方網址白名單與模擬 API', async () => {
+  assert.equal(compareVersions('1.10.0', '1.2.1'), 1);
+  assert.equal(compareVersions('v1.2.1', '1.2.1'), 0);
+  assert.equal(compareVersions('1.2.0', '1.2.1'), -1);
+
+  assert.equal(isAllowedReleaseUrl('https://github.com/mihozip/miaoli-speed30-helper/releases/download/v1.3.0/speed30-helper-miaoli-v1.3.0.zip'), true);
+  assert.equal(isAllowedReleaseUrl('https://evil.example.com/fake.zip'), false);
+  assert.equal(isAllowedReleaseUrl('javascript:alert(1)'), false);
+
+  const parsedNew = parseReleasePayload({
+    tag_name: 'v1.3.0',
+    name: 'v1.3.0',
+    html_url: 'https://github.com/mihozip/miaoli-speed30-helper/releases/tag/v1.3.0',
+    assets: [{
+      name: 'speed30-helper-miaoli-v1.3.0.zip',
+      browser_download_url: 'https://github.com/mihozip/miaoli-speed30-helper/releases/download/v1.3.0/speed30-helper-miaoli-v1.3.0.zip'
+    }],
+    body: '更新重點測試'
+  }, '1.2.1');
+  assert.equal(parsedNew.hasUpdate, true);
+  assert.equal(parsedNew.latestVersion, '1.3.0');
+  assert.match(parsedNew.downloadUrl, /v1\.3\.0\.zip$/);
+
+  const upToDate = await checkLatestRelease({
+    currentVersion: '1.2.1',
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        tag_name: 'v1.2.1',
+        html_url: 'https://github.com/mihozip/miaoli-speed30-helper/releases/tag/v1.2.1',
+        assets: []
+      })
+    })
+  });
+  assert.equal(upToDate.ok, true);
+  assert.equal(upToDate.hasUpdate, false);
+
+  const failed = await checkLatestRelease({
+    currentVersion: '1.2.1',
+    fetchImpl: async () => { throw Error('network down'); }
+  });
+  assert.equal(failed.ok, false);
+  assert.match(failed.error, /無法連線/);
+  assert.equal(isAllowedReleaseUrl(failed.releaseUrl), true);
 });
 
 test('登入失效及數量解析', () => {

@@ -25,6 +25,16 @@
   </section>
 
   <section class="card">
+    <h2 id="versionHeading">版本與更新</h2>
+    <div class="toolbar">
+      <button id="checkUpdate" type="button" class="secondary">檢查版本更新</button>
+      <button id="downloadUpdate" type="button" hidden>下載新版安裝包（ZIP）</button>
+      <button id="openRelease" type="button" class="secondary" hidden>開啟更新頁面</button>
+    </div>
+    <p id="updateStatus" role="status">僅於手動點擊時查詢 GitHub 最新版號，不傳送任何公文資料。</p>
+  </section>
+
+  <section class="card">
     <h2>簽辦範本</h2>
     <div class="toolbar"><button id="new">新增範本</button><button id="export" class="secondary">匯出 JSON</button><label class="secondary">匯入 JSON <input type="file" id="import" accept="application/json,.json"></label></div>
     <select id="templateList" size="10" aria-label="範本清單"></select>

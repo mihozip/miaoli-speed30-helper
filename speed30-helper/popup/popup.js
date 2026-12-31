@@ -118,6 +118,61 @@ diagnostic.onclick = async () => {
 
 el('test').onclick = () => message('TEST_REMINDER');
 el('copy').onclick = () => navigator.clipboard.writeText(filtered.map(d => `${d.subject || ''}\t${d.agency || ''}\t${d.deadline || ''}`).join('\n'));
+
+const ver = chrome.runtime.getManifest?.().version;
+if (ver && el('versionLine')) {
+  el('versionLine').textContent = `苗栗縣學校版 v${ver}｜苗栗縣永貞國小彭智標開發｜僅顯示目前可讀資料`;
+}
+let latestDownloadUrl = '';
+let latestReleaseUrl = '';
+el('checkUpdate')?.addEventListener('click', async () => {
+  const btn = el('checkUpdate');
+  const dlBtn = el('downloadUpdate');
+  const relBtn = el('openRelease');
+  const statusEl = el('updateStatus');
+  btn.disabled = true;
+  dlBtn.hidden = true;
+  relBtn.hidden = true;
+  statusEl.textContent = '檢查最新版本中…';
+  try {
+    const res = await message('CHECK_UPDATE');
+    const info = res?.result;
+    if (!res?.ok || !info) throw Error(res?.error || '無法取得版本資訊');
+    latestReleaseUrl = info.releaseUrl || '';
+    latestDownloadUrl = info.downloadUrl || '';
+    if (!info.ok) {
+      statusEl.textContent = info.error || '檢查更新失敗。';
+      relBtn.textContent = '手動前往更新頁';
+      relBtn.hidden = false;
+      return;
+    }
+    if (info.hasUpdate) {
+      statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）。下載 ZIP 解壓覆蓋原資料夾（或執行一鍵更新工具），再到擴充功能管理頁點「重新載入 ↻」即可完成，原有設定與範本都會保留。`;
+      if (latestDownloadUrl) {
+        dlBtn.textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
+        dlBtn.hidden = false;
+      }
+      relBtn.textContent = '查看更新說明';
+      relBtn.hidden = false;
+    } else {
+      statusEl.textContent = `目前已是最新版本（v${info.currentVersion}），無需更新。`;
+      relBtn.textContent = '查看版本紀錄';
+      relBtn.hidden = false;
+    }
+  } catch (e) {
+    statusEl.textContent = `檢查失敗：${e.message || e}`;
+    relBtn.textContent = '手動前往更新頁';
+    relBtn.hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+});
+el('downloadUpdate')?.addEventListener('click', () => {
+  if (latestDownloadUrl) chrome.runtime.sendMessage({ type: 'OPEN_RELEASE_URL', url: latestDownloadUrl }).catch(() => {});
+});
+el('openRelease')?.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'OPEN_RELEASE_URL', url: latestReleaseUrl }).catch(() => {});
+});
 for (const link of document.querySelectorAll('nav a')) {
   link.addEventListener('click', async e => {
     const href = link.getAttribute('href') || '';

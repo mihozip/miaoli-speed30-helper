@@ -1,6 +1,6 @@
-# 開發驗收清單（v1.2.0）
+# 開發驗收清單（v1.2.1）
 
-最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方（苗栗縣永貞國小彭智標開發）。已完成 v1.2.0 苗栗校網公告草稿介接與合規檢查並發佈 GitHub Release `v1.2.0`。
+最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方（苗栗縣永貞國小彭智標開發）。已完成 v1.2.1 前端版本更新檢查按鈕與 Windows 一鍵下載更新工具並發佈 GitHub Release `v1.2.1`。
 
 狀態：[ ] 未開始、[~] 開發中、[x] 已完成並通過離線測試、[!] 待實機驗證、[-] 受阻。`[x]` 不代表苗栗正式站驗證。
 
@@ -125,3 +125,9 @@
 - [x] 苗栗校網 Adapter（`adapters/miaoli-schoolweb/`）與 `optional_host_permissions` 按需授權動態註冊（`https://ssin.mlc.edu.tw/*`，密件封鎖、預設內部範圍、支援多筆連結擴充與一鍵復原，絕不自動送出，離線）
 - [x] 離線模擬校網頁（`simulator/schoolweb/Manage/NewsData/AD_Data.html`）與自動化測試通過（18 / 18）
 - [!] 於真實苗栗縣學校集中化網站（`https://ssin.mlc.edu.tw/Manage/NewsData/AD_Data.php`）實機驗證授權、草稿帶入、分類選擇與附件上傳流程
+
+## v1.2.1
+
+- [x] 前端「檢查版本更新」按鈕（Popup、同頁設定與選項頁，僅手動點擊查詢 GitHub 公開版本、零新增權限、提供一鍵下載新版 ZIP，離線 19 / 19 通過）
+- [x] Windows 免系統管理員一鍵下載／更新工具（`tools/install-or-update-windows.bat`、`tools/install-or-update.ps1`）
+- [!] 實機測試於校內網路點擊「檢查版本更新」及評估上架 Microsoft Edge Add-ons（免費）／Chrome Web Store 商店達成一鍵安裝與自動更新

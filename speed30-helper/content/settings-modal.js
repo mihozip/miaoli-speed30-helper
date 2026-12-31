@@ -88,6 +88,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
     button.primary:hover{background:#223f6b}
     button.secondary,label.file-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid #c5d7ea;border-radius:5px;padding:7px 12px;background:#fff;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
     button.secondary:hover,label.file-btn:hover{background:#edf4fc;border-color:#2c4f85}
+    button[hidden]{display:none}
     button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
     .status{margin:0;font-size:12.5px;color:#244476;min-height:18px;white-space:pre-wrap}
     details.advanced{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:10px 14px}
@@ -139,6 +140,16 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
             <div class="toolbar">
               <button type="button" class="secondary" id="mGoSchoolWeb">前往「轉公告／整理ZIP」管理校網授權</button>
             </div>
+          </div>
+
+          <div class="card">
+            <h3 id="mVersionTitle">版本與更新</h3>
+            <div class="toolbar">
+              <button type="button" class="secondary" id="mCheckUpdate">檢查版本更新</button>
+              <button type="button" class="primary" id="mDownloadUpdate" hidden>下載新版安裝包（ZIP）</button>
+              <button type="button" class="secondary" id="mOpenRelease" hidden>開啟更新頁面</button>
+            </div>
+            <p class="status" id="mUpdateStatus" role="status">僅於手動點擊時查詢 GitHub 最新版號，不傳送任何公文資料。</p>
           </div>
 
           <details class="advanced" id="mAiDetails">
@@ -269,6 +280,58 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   $('closeModal').onclick = closeSettingsModal;
   $('backdrop').onclick = e => { if (e.target === $('backdrop')) closeSettingsModal(); };
   $('mGoSchoolWeb').onclick = () => switchTab('converter');
+
+  const manifestVer = chrome.runtime.getManifest?.().version || '';
+  if (manifestVer) {
+    $('mVersionTitle').textContent = `版本與更新（目前 v${manifestVer}｜苗栗縣永貞國小彭智標開發）`;
+  }
+  let mLatestDownload = '';
+  let mLatestRelease = '';
+  $('mCheckUpdate').onclick = async () => {
+    const btn = $('mCheckUpdate');
+    btn.disabled = true;
+    $('mDownloadUpdate').hidden = true;
+    $('mOpenRelease').hidden = true;
+    $('mUpdateStatus').textContent = '檢查最新版本中…';
+    try {
+      const res = await sendRuntime({ type: 'CHECK_UPDATE' });
+      const info = res?.result;
+      if (!res?.ok || !info) throw Error(res?.error || '無法取得版本資訊');
+      mLatestDownload = info.downloadUrl || '';
+      mLatestRelease = info.releaseUrl || '';
+      if (!info.ok) {
+        $('mUpdateStatus').textContent = info.error || '檢查更新失敗。';
+        $('mOpenRelease').textContent = '手動前往更新頁';
+        $('mOpenRelease').hidden = false;
+        return;
+      }
+      if (info.hasUpdate) {
+        $('mUpdateStatus').textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！\n更新 3 步驟：1. 下載新版 ZIP 解壓覆蓋原資料夾（或雙擊 Windows 一鍵更新工具）→ 2. 到擴充功能頁（chrome://extensions 或 edge://extensions）→ 3. 點「重新載入 ↻」即完成（設定與範本全保留）。`;
+        if (mLatestDownload) {
+          $('mDownloadUpdate').textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
+          $('mDownloadUpdate').hidden = false;
+        }
+        $('mOpenRelease').textContent = '查看更新說明';
+        $('mOpenRelease').hidden = false;
+      } else {
+        $('mUpdateStatus').textContent = `目前已是最新版本（v${info.currentVersion}），無需更新。`;
+        $('mOpenRelease').textContent = '查看版本紀錄';
+        $('mOpenRelease').hidden = false;
+      }
+    } catch (e) {
+      $('mUpdateStatus').textContent = `檢查失敗：${e.message || e}`;
+      $('mOpenRelease').textContent = '手動前往更新頁';
+      $('mOpenRelease').hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  $('mDownloadUpdate').onclick = () => {
+    if (mLatestDownload) sendRuntime({ type: 'OPEN_RELEASE_URL', url: mLatestDownload });
+  };
+  $('mOpenRelease').onclick = () => {
+    sendRuntime({ type: 'OPEN_RELEASE_URL', url: mLatestRelease });
+  };
 
   $('mCopyDiag').onclick = async () => {
     const diag = collectDiagnostics(document, { page: isEditorPage() ? 'editor' : pageState() });
