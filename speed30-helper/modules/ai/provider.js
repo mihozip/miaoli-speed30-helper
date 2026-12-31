@@ -3,8 +3,9 @@
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const REQUEST_TIMEOUT_MS = 120000;
 const TASK_MAX_TOKENS = {
-  opinion: 220,
-  approval: 160,
+  auto: 300,
+  opinion: 240,
+  approval: 300,
   line: 220,
   countersign: 300,
   summary: 360,
@@ -12,9 +13,17 @@ const TASK_MAX_TOKENS = {
 };
 
 export const AI_TASKS = {
+  auto: {
+    label: '智慧判斷（自動切換自行擬稿／核稿把關）',
+    instruction: ''
+  },
   opinion: {
-    label: '擬辦意見建議',
+    label: '擬辦意見建議（自行擬稿）',
     instruction: '你是「受文學校端」的承辦人，要寫給本校校長／主管核示的內部擬辦意見。請提出 2 至 3 則可直接填入公文系統的擬辦草稿（編號 1. 2. 3.，每則一至二句、句尾加句號，使用純文字，不要加 Markdown 星號或開場標題）。常用語氣範例：「擬依來文說明配合辦理，並於期限前完成填報後陳核。」「擬公告周知本校教職員工，文存查。」嚴禁使用「貴校」「本府」「請貴校」等來文機關口吻，也不可捏造未提供的日期、文號或法條。'
+  },
+  approval: {
+    label: '主管核稿／批示（審查組長擬稿後判斷如擬或補充）',
+    instruction: ''
   },
   summary: {
     label: '公文摘要與待辦分析',
@@ -31,10 +40,6 @@ export const AI_TASKS = {
   line: {
     label: '轉 LINE 通知草稿',
     instruction: '請以「本校承辦處室」口吻整理為適合校內教職員 LINE 群組轉知的簡短重點通知草稿（純文字、控制在 180 字內、不要用「貴校」）。'
-  },
-  approval: {
-    label: '主管核稿／批示（如擬或補充）',
-    instruction: '你是「受文學校端」的主任或校長，前手承辦組長已經擬辦過本案。請勿重寫整段承辦擬辦！請提供 2 至 3 則簡短實用的核稿／批示草稿（編號 1. 2. 3.，使用純文字，不要加 Markdown 星號）：第 1 則給最精簡的同意批示（主任用「如擬，陳請核示。」或「如擬。」；校長用「如擬。」或「准予辦理。」）；第 2、3 則針對前手擬辦或辦理期限提供一句精要補充或提醒（例如提醒依限回報、留意經費或會辦處室）。嚴禁出現「貴校」「本府」等來文機關口吻。'
   }
 };
 
@@ -78,22 +83,100 @@ export function redact(text) {
   return redactWithReport(text).redacted;
 }
 
-export function buildPromptPayload({ task = 'opinion', role = '文書人員', subject = '', agency = '', deadline = '', body = '', priorOpinions = [], reviewMode = false } = {}) {
+export function resolveAiMode({ task = 'auto', role = '文書人員', priorOpinions = [] } = {}) {
   const roleStr = String(role || '文書人員').trim();
   const isPrincipal = roleStr === '校長';
   const isSupervisor = isPrincipal || roleStr.includes('主任');
-  const priorList = (Array.isArray(priorOpinions) ? priorOpinions : []).map(s => String(s || '').trim()).filter(Boolean).slice(0, 5);
-  const useReviewPrompt = task === 'approval' || (task === 'opinion' && isSupervisor && (reviewMode || priorList.length > 0));
-  const spec = useReviewPrompt ? AI_TASKS.approval : (AI_TASKS[task] || AI_TASKS.opinion);
-  const instruction = useReviewPrompt
-    ? (isPrincipal
-      ? '你是「受文學校端」的校長，前手處室與主任已完成擬辦與核稿。請勿重寫承辦擬辦，直接提供 2 至 3 則簡潔批示草稿（編號 1. 2. 3.，純文字，不要加括號職稱或 Markdown 星號）：第 1 則為精簡決行批示（例如「如擬。」或「准予辦理。」）；第 2、3 則針對期限、安全或經費給一句簡短叮囑。嚴禁出現「貴校」「本府」。'
-      : `你是「受文學校端」的${roleStr}，前手承辦組長已經擬辦過本案。請勿重寫承辦擬辦，直接提供 2 至 3 則簡潔核稿草稿（編號 1. 2. 3.，純文字，不要加括號職稱或 Markdown 星號）：第 1 則為精簡同意轉陳（例如「如擬，陳請核示。」或「如擬。」）；第 2、3 則針對組長擬辦或辦理期限提供一句精要補充提醒（如提醒依限回報、留意細節或會辦處室）。嚴禁出現「貴校」「本府」。`)
-    : spec.instruction;
+  const priorList = (Array.isArray(priorOpinions) ? priorOpinions : [])
+    .map(s => String(s || '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+
+  if (task === 'auto') {
+    if (isSupervisor && priorList.length > 0) {
+      return { effectiveTask: 'approval', mode: 'review', modeLabel: '主管核稿把關（已取得前手擬稿，將先審查再判斷如擬或補充）', priorList, isSupervisor, isPrincipal };
+    }
+    return {
+      effectiveTask: 'opinion',
+      mode: 'draft',
+      modeLabel: isSupervisor
+        ? '自行擬稿（目前無前手組長擬稿，將直接產出擬辦草稿）'
+        : '自行擬稿（依承辦職務產出擬辦草稿）',
+      priorList,
+      isSupervisor,
+      isPrincipal
+    };
+  }
+  if (task === 'approval') {
+    return {
+      effectiveTask: 'approval',
+      mode: 'review',
+      modeLabel: priorList.length > 0
+        ? '主管核稿把關（已取得前手擬稿，將先審查再判斷如擬或補充）'
+        : '主管核稿／批示（尚未提供前手擬稿，建議先貼上組長擬辦文字以利精準審查）',
+      priorList,
+      isSupervisor,
+      isPrincipal
+    };
+  }
+  return {
+    effectiveTask: AI_TASKS[task] ? task : 'opinion',
+    mode: 'other',
+    modeLabel: (AI_TASKS[task] || AI_TASKS.opinion).label,
+    priorList,
+    isSupervisor,
+    isPrincipal
+  };
+}
+
+export function extractDraftOptions(aiText) {
+  const lines = String(aiText || '').replace(/\r\n/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
+  const options = [];
+  let inDraftSection = !lines.some(l => /^【建議批示|【批示草稿|【建議擬辦/.test(l));
+  for (const line of lines) {
+    if (/^【核稿判斷|【審查判斷/.test(line)) {
+      inDraftSection = false;
+      continue;
+    }
+    if (/^【建議批示|【批示草稿|【建議擬辦/.test(line)) {
+      inDraftSection = true;
+      continue;
+    }
+    if (!inDraftSection) continue;
+    const m = line.match(/^(?:[1-3][\.\)、]|[-•])\s*(.+)$/);
+    if (!m) continue;
+    const cleaned = m[1].replace(/^[（(](?:主任|校長|補充|如擬|修正|批示)[）)]\s*/g, '').trim();
+    if (cleaned.length >= 2 && !options.includes(cleaned)) {
+      options.push(cleaned);
+      if (options.length >= 3) break;
+    }
+  }
+  return options;
+}
+
+export function buildPromptPayload({ task = 'auto', role = '文書人員', subject = '', agency = '', deadline = '', body = '', priorOpinions = [] } = {}) {
+  const roleStr = String(role || '文書人員').trim();
+  const resolved = resolveAiMode({ task, role: roleStr, priorOpinions });
+  const spec = AI_TASKS[resolved.effectiveTask] || AI_TASKS.opinion;
+  let instruction = spec.instruction;
+
+  if (resolved.effectiveTask === 'approval') {
+    const signExample = resolved.isPrincipal
+      ? '「如擬。」或「准予辦理。」'
+      : '「如擬，陳請核示。」或「如擬。」';
+    instruction = resolved.priorList.length > 0
+      ? `你是「受文學校端」的${roleStr}，正在核閱前手承辦組長的擬辦內容。請務實比對「來文主要要求（填報、派員、公告、會辦、存查）」與「前手組長擬辦」是否吻合，再依下列精簡格式輸出純文字（嚴禁 Markdown 星號或括號職稱、嚴禁使用「貴校」「本府」）：
+【核稿判斷】一句話說明判斷結果：只要前手組長擬辦已涵蓋來文主要動作且方向正確（含提前完成之合理期程），應優先寫「建議可直接如擬（簡述理由）」，切勿過度吹毛求疵；僅在有明顯遺漏或錯誤時（例如來文要求限期填報或派員，但組長只寫存查），才寫「建議補充／修正：（指出具體缺漏）」。
+【建議批示】提供 2 至 3 則可直接填入公文欄的簡短批示（編號 1. 2. 3.）：若判定可如擬，第 1 則請直接給精簡同意批示（例如${signExample}），第 2、3 則給一句精要提醒；若判定有遺漏，第 1 則請直接給修正或補充指示（切勿盲目寫如擬）。`
+      : `你是「受文學校端」的${roleStr}。因目前尚未提供組長擬辦內容，請先提醒核對前手擬辦，再依以下格式輸出純文字（嚴禁 Markdown 星號、嚴禁「貴校」「本府」）：
+【核稿判斷】尚未讀取到前手組長擬辦文字，請先核對原畫面簽辦內容後再決定如擬或補充。
+【建議批示】提供 2 至 3 則簡短主管批示參考（編號 1. 2. 3.，例如${signExample}及依限辦理提醒）。`;
+  }
+
   const raw = [
     `承辦／審核職務：${roleStr.slice(0, 30)}`,
-    useReviewPrompt ? '處理階段：主管核稿／批示（前手承辦人已擬辦，以「如擬」或精要補充為主）' : '',
-    priorList.length ? `前手／組長已擬辦意見：${priorList.join('；').slice(0, 400)}` : '',
+    `自動判定模式：${resolved.modeLabel}`,
+    resolved.priorList.length ? `前手／組長已擬辦意見：${resolved.priorList.join('；').slice(0, 400)}` : '',
     subject ? `公文主旨：${String(subject).slice(0, 400)}` : '',
     agency ? `來文機關：${String(agency).slice(0, 120)}` : '',
     deadline ? `辦理期限：${String(deadline).slice(0, 60)}` : '',
@@ -101,7 +184,10 @@ export function buildPromptPayload({ task = 'opinion', role = '文書人員', su
   ].filter(Boolean).join('\n');
   const { redacted, hits } = redactWithReport(raw);
   return {
-    task: useReviewPrompt && task === 'opinion' ? 'approval' : task,
+    task: resolved.effectiveTask,
+    requestedTask: task,
+    mode: resolved.mode,
+    modeLabel: resolved.modeLabel,
     taskLabel: spec.label,
     system: '你是臺灣國民中小學（受文學校端）的資深行政文書助手。請一律使用繁體中文與臺灣學校行政公文用語（以「本校」「擬請」「擬依限」「如擬」「陳核」「存查」等學校內部立場撰寫），絕對不可扮演來文機關，也絕不可出現「貴校」「本府」「請貴校」等來文機關用語；一律輸出乾淨純文字，不要使用 Markdown 粗體星號（**）或標題符號（#），只產出供人工核對之建議草稿。',
     user: `${instruction}\n\n以下為已去識別化之來文與簽辦摘要：\n${redacted}`,
@@ -218,9 +304,12 @@ export class LocalProvider {
         provider: this.protocol,
         model: this.model,
         task: payload.task,
+        mode: payload.mode,
+        modeLabel: payload.modeLabel,
         taskLabel: payload.taskLabel,
-        label: `AI 建議草稿（本機 ${this.model}，請人工核對）`,
+        label: `AI 建議草稿（${payload.mode === 'review' ? '核稿把關' : payload.taskLabel}｜本機 ${this.model}）`,
         content,
+        options: extractDraftOptions(content),
         redactedHits: payload.redactedHits
       };
     } catch (err) {

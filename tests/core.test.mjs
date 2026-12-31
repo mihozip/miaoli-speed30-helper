@@ -16,7 +16,7 @@ import {
 import {
   compareVersions, isAllowedReleaseUrl, parseReleasePayload, checkLatestRelease
 } from '../speed30-helper/modules/update/checker.js';
-import {assertLocalEndpoint, redactWithReport, buildPromptPayload, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
+import {assertLocalEndpoint, redactWithReport, resolveAiMode, extractDraftOptions, buildPromptPayload, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
 import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
 import {sanitizeToken, sanitizePath} from '../speed30-helper/adapters/miaoli-speed30/diagnostics.js';
@@ -77,7 +77,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.2.3');
+  assert.equal(m.version, '1.2.4');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(Object.keys(m.icons).sort(), ['128', '16', '32', '48']);
   for (const rel of Object.values(m.icons)) {
@@ -114,15 +114,22 @@ test('範本匯入匯出與關鍵字推薦', () => {
   assert(dirReview.slice(0, 4).some(t => t.content === '如擬。'));
   const priReview = recommendTemplates('一般通知', items, '校長', { reviewMode: true });
   assert(priReview.slice(0, 3).some(t => t.content === '准予辦理。'));
+  const autoReview = resolveAiMode({ task: 'auto', role: '總務主任', priorOpinions: ['擬依限填報後陳核。'] });
+  assert.equal(autoReview.effectiveTask, 'approval');
+  assert.equal(autoReview.mode, 'review');
+  const autoDraft = resolveAiMode({ task: 'auto', role: '總務主任', priorOpinions: [] });
+  assert.equal(autoDraft.effectiveTask, 'opinion');
+  assert.equal(autoDraft.mode, 'draft');
+  const extracted = extractDraftOptions('【核稿判斷】建議可直接如擬。\n【建議批示】\n1. 如擬，陳請核示。\n2. 如擬，請依限完成填報。');
+  assert.deepEqual(extracted, ['如擬，陳請核示。', '如擬，請依限完成填報。']);
   const reviewPrompt = buildPromptPayload({
-    task: 'opinion',
+    task: 'auto',
     role: '總務主任',
     subject: '虛構研習通知',
-    priorOpinions: ['組長擬辦：擬請聯絡人王小明於期限前填報，手機 0912345678。'],
-    reviewMode: true
+    priorOpinions: ['組長擬辦：擬請聯絡人王小明於期限前填報，手機 0912345678。']
   });
   assert.equal(reviewPrompt.task, 'approval');
-  assert(reviewPrompt.redactedPreview.includes('主管核稿／批示'));
+  assert(reviewPrompt.redactedPreview.includes('主管核稿把關'));
   assert(!reviewPrompt.redactedPreview.includes('0912345678'));
   assert.throws(() => importTemplates('{"bad":1}'));
 });

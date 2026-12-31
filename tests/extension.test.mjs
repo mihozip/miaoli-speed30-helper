@@ -18,7 +18,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/popup/index.html`);
     await page.locator('#todoCount').waitFor();
-    assert.match(await page.locator('#versionLine').textContent(), /v1\.2\.3/);
+    assert.match(await page.locator('#versionLine').textContent(), /v1\.2\.4/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#todoCount').textContent(), '尚未支援');
     assert.equal(await page.locator('#morning').textContent(), '尚未檢查');
@@ -48,7 +48,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
 
     await page.goto(`${base}/options/index.html`);
     await page.locator('#templateList option').first().waitFor();
-    assert.match(await page.locator('#versionHeading').textContent(), /v1\.2\.3/);
+    assert.match(await page.locator('#versionHeading').textContent(), /v1\.2\.4/);
     assert.equal(await page.locator('#checkUpdate').isVisible(), true);
     assert.equal(await page.locator('#autoUpdateNotice').isChecked(), true);
 
@@ -183,7 +183,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(context.pages().length, pagesBefore);
     assert.equal(await modal.locator('#mAiDetails').evaluate(el => el.open), false);
     assert.equal(await modal.locator('#mDiagDetails').evaluate(el => el.open), false);
-    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.2\.3/);
+    assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.2\.4/);
     assert.equal(await modal.locator('#mCheckUpdate').isVisible(), true);
     assert.equal(await modal.locator('#mAutoUpdate').isChecked(), true);
     await modal.locator('#mRole').selectOption('總務主任');

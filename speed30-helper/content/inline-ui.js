@@ -6,7 +6,7 @@ import {isEditorPage} from './page-detector.js';
 import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
 import {loadTemplates, saveTemplates, recommendTemplates, isSupervisorRole} from '../modules/templates/templates.js';
 import {attachmentNames as rename} from '../modules/attachments/naming.js';
-import {AI_TASKS, buildPromptPayload} from '../modules/ai/provider.js';
+import {AI_TASKS, buildPromptPayload, extractDraftOptions} from '../modules/ai/provider.js';
 import {getSettings} from '../shared/storage.js';
 import {deadlineStatus} from '../shared/utils.js';
 
@@ -594,12 +594,38 @@ async function renderEditorBar(host) {
     aiBtn.onclick = () => toggleSubPanel('ai', box => {
       const taskSelect = document.createElement('select');
       for (const [k, v] of Object.entries(AI_TASKS)) taskSelect.append(new Option(v.label, k));
-      if (reviewMode) taskSelect.value = 'approval';
+      taskSelect.value = 'auto';
+
+      let priorInput = null;
+      const modeStatus = document.createElement('p');
+      modeStatus.className = 'meta';
+      modeStatus.style.fontWeight = '700';
+
+      if (supervisor) {
+        const priorLabel = document.createElement('p');
+        priorLabel.className = 'meta';
+        priorLabel.textContent = doc.priorOpinions?.length
+          ? '前手／組長已擬辦內容（已自動擷取，可補充或清空以改為自行擬稿）：'
+          : '前手／組長已擬辦內容（選填：若組長已擬辦可貼上，本機 AI 將自動切換核稿把關並判斷如擬或補充；留空則自動自行擬稿）：';
+        priorInput = document.createElement('textarea');
+        priorInput.id = 'aiPriorInput';
+        priorInput.style.minHeight = '48px';
+        priorInput.placeholder = '例如：擬依限填報並公告周知本校教職員工。';
+        priorInput.value = (doc.priorOpinions || []).join('\n');
+        box.append(priorLabel, priorInput);
+      }
+
+      const getPriorList = () => {
+        if (!priorInput) return doc.priorOpinions || [];
+        return priorInput.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      };
+
       const preview = document.createElement('textarea');
       preview.readOnly = true;
       const hint = document.createElement('p');
       hint.className = 'meta';
       const refreshPreview = () => {
+        const priorOpinions = getPriorList();
         const built = buildPromptPayload({
           task: taskSelect.value,
           role: settings.role,
@@ -607,17 +633,20 @@ async function renderEditorBar(host) {
           agency: doc.agency,
           deadline: doc.deadline,
           body: doc.body,
-          priorOpinions: doc.priorOpinions || [],
-          reviewMode
+          priorOpinions
         });
+        modeStatus.textContent = `AI 自動判定：${built.modeLabel}`;
         preview.value = built.redactedPreview || '（未擷取到公文文字）';
         hint.textContent = built.redactedHits.length
           ? `已去識別化：${built.redactedHits.map(h => `${h.label} ${h.count} 處`).join('、')}（僅傳送至本機 ${settings.aiEndpoint}）`
           : `僅傳送至本機端點（${settings.aiEndpoint}），不外傳雲端。`;
       };
       taskSelect.onchange = refreshPreview;
+      if (priorInput) priorInput.oninput = refreshPreview;
       refreshPreview();
+
       const resultWrap = document.createElement('div');
+      resultWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px';
       const runBtn = document.createElement('button');
       runBtn.type = 'button';
       runBtn.className = 'btn primary';
@@ -629,13 +658,14 @@ async function renderEditorBar(host) {
         const progress = document.createElement('p');
         progress.className = 'meta';
         let sec = 0;
-        progress.textContent = `正在由本機模型（${settings.aiModel}）生成建議草稿，純 CPU 電腦約需 15～45 秒，請稍候…`;
+        progress.textContent = `正在由本機模型（${settings.aiModel}）分析公文與生成建議，純 CPU 電腦約需 15～45 秒，請稍候…`;
         resultWrap.append(progress);
         const tick = setInterval(() => {
           sec++;
-          progress.textContent = `正在由本機模型（${settings.aiModel}）生成建議草稿，已等待 ${sec} 秒…（純 CPU 電腦約需 15～45 秒）`;
+          progress.textContent = `正在由本機模型（${settings.aiModel}）分析公文與生成建議，已等待 ${sec} 秒…（純 CPU 電腦約需 15～45 秒）`;
         }, 1000);
         try {
+          const priorOpinions = getPriorList();
           const res = await sendRuntime({
             type: 'AI_SUGGEST',
             task: taskSelect.value,
@@ -644,22 +674,37 @@ async function renderEditorBar(host) {
             agency: doc.agency,
             deadline: doc.deadline,
             body: doc.body,
-            priorOpinions: doc.priorOpinions || [],
-            reviewMode
+            priorOpinions
           });
           if (!res?.ok) throw Error(res?.error || '本機模型呼叫失敗');
           resultWrap.replaceChildren();
           const out = document.createElement('textarea');
+          out.style.minHeight = '104px';
           out.value = res.result.content;
-          const useBtn = document.createElement('button');
-          useBtn.type = 'button';
-          useBtn.className = 'btn primary';
-          useBtn.textContent = '帶入擬辦預覽';
-          useBtn.onclick = () => promptFillTemplate({ name: 'AI 建議草稿', content: out.value });
           const label = document.createElement('p');
           label.className = 'meta';
           label.textContent = `${res.result.label}（耗時 ${sec || 1} 秒）`;
-          resultWrap.append(label, out, useBtn);
+          const actionRow = document.createElement('div');
+          actionRow.className = 'tpl-grid';
+          const options = Array.isArray(res.result.options) && res.result.options.length
+            ? res.result.options
+            : extractDraftOptions(res.result.content);
+          options.forEach((optText, idx) => {
+            const pickBtn = document.createElement('button');
+            pickBtn.type = 'button';
+            pickBtn.className = idx === 0 ? 'btn primary' : 'btn';
+            pickBtn.textContent = `帶入第 ${idx + 1} 則`;
+            pickBtn.title = optText;
+            pickBtn.onclick = () => promptFillTemplate({ name: `AI 建議第 ${idx + 1} 則`, content: optText });
+            actionRow.append(pickBtn);
+          });
+          const useAllBtn = document.createElement('button');
+          useAllBtn.type = 'button';
+          useAllBtn.className = options.length ? 'btn' : 'btn primary';
+          useAllBtn.textContent = options.length ? '帶入整欄文字' : '帶入擬辦預覽';
+          useAllBtn.onclick = () => promptFillTemplate({ name: 'AI 建議草稿', content: out.value });
+          actionRow.append(useAllBtn);
+          resultWrap.append(label, out, actionRow);
         } catch (err) {
           resultWrap.replaceChildren();
           const p = document.createElement('p');
@@ -672,7 +717,7 @@ async function renderEditorBar(host) {
           runBtn.textContent = '確認送至本機模型';
         }
       };
-      box.append(taskSelect, preview, hint, runBtn, resultWrap);
+      box.append(taskSelect, modeStatus, preview, hint, runBtn, resultWrap);
     });
     bar.append(aiBtn);
   }

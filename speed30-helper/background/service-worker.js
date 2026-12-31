@@ -336,14 +336,13 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         if (!settings.aiEnabled) return { ok: false, error: '本機 AI 功能尚未啟用；請先至「個人設定」手動開啟並授權本機端點。' };
         const provider = createProvider(settings, await getLocalAiToken());
         const result = await provider.suggest({
-          task: msg.task || 'opinion',
+          task: msg.task || 'auto',
           role: settings.role,
           subject: msg.subject,
           agency: msg.agency,
           deadline: msg.deadline,
           body: msg.body,
-          priorOpinions: Array.isArray(msg.priorOpinions) ? msg.priorOpinions.slice(0, 5) : [],
-          reviewMode: !!msg.reviewMode
+          priorOpinions: Array.isArray(msg.priorOpinions) ? msg.priorOpinions.slice(0, 5) : []
         });
         return { ok: true, result };
       }
