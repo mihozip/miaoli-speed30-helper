@@ -86,7 +86,7 @@ el('checkUpdate')?.addEventListener('click', async () => {
       return;
     }
     if (info.hasUpdate) {
-      statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！下載 ZIP 解壓覆蓋原資料夾後，於擴充功能頁點「重新載入 ↻」即可完成。`;
+      statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！直接點兩下桌面「更新苗栗公文小助手」捷徑（或下載 ZIP 覆蓋），再到擴充功能頁點「重新載入 ↻」即完成。`;
       if (optDownloadUrl) {
         dlBtn.textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
         dlBtn.hidden = false;

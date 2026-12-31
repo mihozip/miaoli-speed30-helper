@@ -337,7 +337,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
         return;
       }
       if (info.hasUpdate) {
-        $('mUpdateStatus').textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！\n更新 3 步驟：1. 下載新版 ZIP 解壓覆蓋原資料夾（或雙擊 Windows 一鍵更新工具）→ 2. 到擴充功能頁（chrome://extensions 或 edge://extensions）→ 3. 點「重新載入 ↻」即完成（設定與範本全保留）。`;
+        $('mUpdateStatus').textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！\n最省力更新：直接點兩下桌面「更新苗栗公文小助手」捷徑（3 秒自動更新免解壓）→ 到擴充功能頁點「重新載入 ↻」→ 公文頁按 F5 即完成（設定與範本全保留）。`;
         if (mLatestDownload) {
           $('mDownloadUpdate').textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
           $('mDownloadUpdate').hidden = false;

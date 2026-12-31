@@ -133,7 +133,7 @@ function renderUpdateInfo(info, { silent = false } = {}) {
   latestReleaseUrl = info.releaseUrl || '';
   latestDownloadUrl = info.downloadUrl || '';
   if (info.hasUpdate && info.latestVersion) {
-    statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）。下載 ZIP 解壓覆蓋原資料夾（或執行一鍵更新工具），再到擴充功能管理頁點「重新載入 ↻」即可完成，原有設定與範本都會保留。`;
+    statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）。若已裝桌面捷徑，請直接點兩下桌面「更新苗栗公文小助手」（免解壓）；或下載新版 ZIP 覆蓋後於擴充功能頁點「重新載入 ↻」（設定與範本全保留）。`;
     if (latestDownloadUrl) {
       dlBtn.textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
       dlBtn.hidden = false;

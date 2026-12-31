@@ -10,12 +10,15 @@
 
 ## 快速安裝（3 分鐘完成）
 
-### 方式一：Windows 一鍵自動下載與更新工具（最推薦給一般老師）
-1. 下載本專案 `tools/` 目錄中的 **`install-or-update-windows.bat`** 與 **`install-or-update.ps1`** 放同一個資料夾（或下載整份專案 ZIP 解壓）。
-2. 點兩下執行 **`install-or-update-windows.bat`**（**免系統管理員權限**）：程式會自動抓取 GitHub 最新版並解壓至固定資料夾 `%LOCALAPPDATA%\SPEED30-Helper\speed30-helper`，並自動把資料夾路徑複製到剪貼簿。
+### 方式一：Windows 桌面一鍵安裝與更新（最推薦給一般老師，免解壓、日後雙擊桌面圖示 3 秒更新）
+1. 直接下載單一工具檔：**[Miaoli-SPEED30-Updater.cmd](https://github.com/mihozip/miaoli-speed30-helper/releases/latest/download/Miaoli-SPEED30-Updater.cmd)**（純明文開源，僅下載 GitHub 官方安裝包，免系統管理員權限）。
+2. 點兩下執行 `Miaoli-SPEED30-Updater.cmd`（若 Windows 跳出「Windows 已保護您的電腦」，點 **「其他資訊」→「仍要執行」** 即可）：
+   - 自動下載最新版並安裝至固定資料夾 `%LOCALAPPDATA%\SPEED30-Helper\speed30-helper`。
+   - 自動在您的桌面建立一顆石虎油桐花圖示捷徑 **「更新苗栗公文小助手」**（即使之後清空「下載」資料夾，桌面捷徑也不會失效）。
+   - 自動把安裝資料夾路徑複製到剪貼簿。
 3. 開啟瀏覽器擴充功能頁（Chrome：`chrome://extensions/`／Edge：`edge://extensions/`）：
-   - **首次安裝**：開啟「開發人員模式」→ 點「載入未封裝項目」→ 按 `Ctrl+V` 貼上路徑並選取資料夾即完成。
-   - **日後更新**：只要再雙擊一次 `install-or-update-windows.bat`，再到擴充功能頁點一下 **「重新載入（↻）」** 就完成更新，原本的設定與自訂範本全部保留！
+   - **第一次安裝**：開啟右上角「開發人員模式」→ 點「載入未封裝項目」→ 按 `Ctrl+V` 貼上路徑並選取 `speed30-helper` 資料夾即完成。
+   - **日後更新（免下載 ZIP、免解壓、免覆蓋）**：看到有新版本通知時，直接 **點兩下桌面的「更新苗栗公文小助手」**（3 秒自動更新完成）→ 到瀏覽器擴充功能頁點一下 **「重新載入（↻）」** → 公文頁按 `F5` 即完成，原本的職務、自訂範本與設定全數保留！
 
 ### 方式二：手動下載安裝包（免用 Git）
 1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.3.0.zip`**。
