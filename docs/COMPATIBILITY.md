@@ -10,3 +10,9 @@
 ## v1.0.2
 
 使用者提供 /SPEED30/SUPERDESK/SUPERDESK/Editor 路徑，支援尾斜線與查詢參數。限同源 SPEED30 框架。
+
+## v1.0.3
+
+- Editor 頁面偵測擴充支援 `/SPEED30/SUPERDESK/SUPERDESK/Editor` 與 `/EIC`（含尾斜線與子路徑），且僅於頂層視窗掛載工具列；清單頁維持不掛載浮動工具列。
+- 強化同源框架支援範圍（`/SPEED30/`、`/file_system/`、`/docnet/`），以涵蓋 SPEED30 新版 Editor 與 DocNet 巢狀 iframe（`CurrOpn.htm`、`jdoc.htm`）。
+- 支援 Kendo Grid 鎖定欄、多層表頭與 `DecisionDate` 欄，並新增 SPEED30 `.doc-sub-list`／附件 Grid 與會辦表單唯讀偵測。所有苗栗正式站實際 DOM 結構與流程仍標記為 `[!]` 待實機驗證。

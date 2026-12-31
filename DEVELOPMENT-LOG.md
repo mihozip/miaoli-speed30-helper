@@ -1,5 +1,36 @@
 # 開發紀錄
 
+## v1.0.3 苗栗 SPEED30 相容性強化（2026-12-31）
+
+承接 v1.0.2（`eb8c6cf`）進度，優先強化苗栗 SPEED30 Editor 編輯畫面、DocNet 擬辦欄位、會辦、附件與待辦清單欄位辨識，並維持既有資安邊界與歷次安裝包備份。所有新增功能皆通過離線模擬與未封裝擴充功能測試（`npm test` 14 項通過、0 失敗），**苗栗正式站仍待授權帳號實機驗證**。
+
+**本次完成事項**
+
+1. **待辦清單欄位辨識（`adapters/miaoli-speed30/grid.js`、`workflow.js`、`popup/popup.js`、`archive/archive.js`）**
+   - 支援 Kendo Grid 鎖定欄（`.k-grid-header-locked` / `.k-grid-content-locked`）與捲動欄分離雙表結構，並支援多列合併表頭（`rowspan`/`colspan`）葉表頭展開。
+   - 擴充 `data-field` 代碼與中文表頭候選（涵蓋 `SubjectDisplay`、`SourceDepartment`、`Deadline`、`DecisionDate`、`CaseType`、`DocNumber` 等），支援 `a[data-speed-id="docNumber"]` 文號抽取與民國 7 碼／斜線日期解析。
+   - 新增 `DecisionDate`（「決／決存」）歸類為待歸檔（`archive`），並共用 `getGridRows()` 讓「在原站開啟」與可見列索引完全對齊。
+2. **Editor 原函資訊與附件辨識（`adapters/miaoli-speed30/document.js`、`selectors.js`、`content/page-detector.js`）**
+   - 支援 SPEED30 `/Editor` 的 `.desktop-title`（公文文號與「公文已決行」偵測）、`.ContentEditor`（主旨／開會事由、發文機關、速別、辦理期限、說明與密件標記阻擋）以及 DocNet 同源框架（允許 `/SPEED30/`、`/file_system/`、`/docnet/` 同源路徑，並以 `try/catch` 隔離跨源 iframe）。
+   - 支援多種附件結構讀取：SPEED30 `.doc-item-info .doc-sub-list`（區分來文附件／參考附件並過濾上傳中項目）、附件 Kendo Grid（`FileNameDisplay` / `Description`）、DocNet `td[name="附件檔案"]` 與通用清單。
+   - 頁面偵測支援 `/SPEED30/SUPERDESK/SUPERDESK/Editor` 與 `/EIC`（含尾斜線與子路徑），確保清單頁持續隱藏浮動工具列且僅於頂層 Editor 掛載一次。
+3. **DocNet 與 SPEED30 擬辦欄位辨識（`adapters/miaoli-speed30/editor.js`、`content/toolbar.js`）**
+   - 涵蓋新版 SPEED30 `#flow-opinion-input[contenteditable="true"]`（個人意見）、`#unit-opinion-input[contenteditable="true"]`（單位意見）、`.comment-content .active textarea`、DocNet `CurrOpn.htm #txtMemo`、`jdoc.htm #input_elem`（貼上事件與回讀驗證）及一般 `textarea`/`contenteditable` 欄位。
+   - 新增優先序與多欄位選擇器：當畫面同時出現個人意見與單位意見（或意見欄與本文擬辦區）時，不再無聲失敗，而是預設優先鎖定最高優先級欄位並於工具列提供目標欄位切換。
+   - 強化安全防護：檢查欄位所在文件與頂層頁面的已決行、唯讀與遮罩／密碼框狀態；`contenteditable` 正確處理 `<br>` 與空白容器並於寫入後回讀驗證；維持既有內容保護、預覽確認，絕不觸發任何存檔或送出。
+4. **會辦核對、內嵌範本選單、去識別化診斷與轉換暫存（`adapters/miaoli-speed30/workflow.js`、`diagnostics.js`、`content/toolbar.js`、`background/service-worker.js`、`converter/converter.js`）**
+   - 新增 `inspectCountersign()` 唯讀偵測原站「會辦」入口與會辦名單表單（處室、已選對象、順會／並會），工具列【快速會辦】整合範本建議會辦處室與複製清單，保留 100% 人工操作。
+   - 工具列【常用範本】改為 Shadow DOM 內嵌選單取代 `prompt()`；【轉成公告】【加入行事曆】於非密件時透過 `chrome.storage.session` 一次性暫傳摘要欄位給轉換頁，讀取後立即清除，登出時一併清除。
+   - 新增 `diagnostics.js` 遞迴同源框架結構診斷，嚴格區分純 ASCII 屬性遮罩與表頭短名稱、遮蔽 3 碼以上數字，絕不輸出主旨、本文、檔名、文號或人名；Popup 與 Editor 工具列皆可一鍵複製。
+
+**測試與打包**
+- 執行 `npm test`：14 項全部通過、0 失敗（含未封裝擴充功能於 Playwright Chromium 實測）。
+- 以 `python tools/build-package.py` 建立 `speed30-helper-miaoli-v1.0.3.zip`（保留 v0.4、v1.0.0、v1.0.1、v1.0.2 安裝包）。
+
+**下一步工作**
+1. 於獲授權的苗栗 SPEED30 正式站，在待辦清單頁與 Editor 頁各點擊一次「複製欄位診斷」，確認去識別化輸出中的實際 `data-field`、表頭、`frameTree` 與意見欄位 `candidates`。
+2. 依正式站回傳結構微調 `adapters/miaoli-speed30/selectors.js`、`grid.js`、`editor.js` 或 `document.js`（特別是 DocNet 實際寫入與原站附件下載端點）。
+
 ## AGY 接手紀錄（2026-12-31）
 
 目前停在 master 的 v1.0.2 程式提交 `3317b6b`。載入目錄為 `speed30-helper/`，安裝包為 `speed30-helper-miaoli-v1.0.2.zip`。v0.4 基準為 `966fad1`。此輪僅記錄交接，未變更程式或重建安裝包。

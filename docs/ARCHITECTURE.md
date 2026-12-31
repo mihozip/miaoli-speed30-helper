@@ -11,3 +11,11 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 ## v1.0.2
 
 工具列依 pathname 判定，與登入紀錄分開處理。僅找到唯一可見、可編輯的候選擬辦欄位時才允許預覽填入。
+
+## v1.0.3
+
+- `adapters/miaoli-speed30/selectors.js` 新增安全同源框架走訪（支援 `/SPEED30/`、`/file_system/`、`/docnet/` 並隔離跨源錯誤）。
+- `grid.js` 支援 Kendo 鎖定欄與捲動欄合併、多列合併表頭與 `DecisionDate`（「決／決存」）辨識，並提供 `getGridRows()` 供開啟案件對齊列索引。
+- `document.js` 支援 SPEED30 `.ContentEditor`、`.desktop-title`（含密件與已決行偵測）、DocNet 框架及 `.doc-sub-list`／附件 Grid／DocNet 附件讀取。
+- `editor.js` 支援優先序與多候選意見欄（`#flow-opinion-input`、`#txtMemo`、`.comment-content .active textarea`、`#input_elem`、`#unit-opinion-input`），寫入前檢查欄位與頂層頁面的已決行／唯讀／遮罩狀態，不執行存檔或送出。
+- 新增 `diagnostics.js` 提供遞迴框架去識別化結構診斷；Editor 轉公告／行事曆改由 `chrome.storage.session` 一次性暫存基本摘要並於轉換頁讀取後立即清除，登出同步清理。

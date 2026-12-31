@@ -1,6 +1,293 @@
-import {SELECTORS,first} from './selectors.js';
+import {SELECTORS, first, isVisible, walkSameOriginDocs} from './selectors.js';
 import {text} from '../../shared/utils.js';
-export function currentDocument(root=document){
-  return {subject:text(first(root,SELECTORS.subject)?.value||first(root,SELECTORS.subject)?.textContent),agency:text(first(root,SELECTORS.agency)?.value||first(root,SELECTORS.agency)?.textContent)};
+
+const RESTRICTED_RE = /(?:^|[：:，。、；\n])(?:本案|本文|本件)?(?:機密|一般公務機密|極機密|絕對機密|限閱|限制閱覽|密件)(?=$|[，。、；\n])|^密$|^密等(?:及解密條件或保密期限)?[：:][【（(「]?(?:密|保密|機密|一般公務機密|極機密|絕對機密|限閱)/;
+const WORKFLOW_NOISE_RE = /(?:^|[、。，,；;:：)）.])(?:簽核(?:意見|流程|歷程)?|核判|會辦|決行|擬辦|簽辦|處理歷程|電子簽章|加簽|簽收時間|收文日期|內會|(?:個人|單位|承辦|主管|內部)意見)[：:]/;
+const LABEL_RE = /^(主\s*旨|開\s*會\s*事\s*由|說\s*明|速\s*別|密\s*等(?:及解密條件或保密期限)?|發\s*文\s*機\s*關|來\s*文\s*機\s*關|發\s*文\s*字\s*號|發\s*文\s*日\s*期|辦\s*理\s*期\s*限|限\s*辦\s*日\s*期)\s*[：:]\s*/;
+
+const plain = s => String(s || '').normalize('NFKC').replace(/\s+/g, '');
+
+function beforeContent(el, view) {
+  try {
+    const css = view?.getComputedStyle?.(el, '::before')?.content || '';
+    if (!css || /^(none|normal)$/i.test(css)) return '';
+    return css.replace(/^["']|["']$/g, '').trim();
+  } catch {
+    return '';
+  }
 }
-export function attachmentNames(root=document){return [...root.querySelectorAll(SELECTORS.attachments.join(','))].map(x=>text(x.getAttribute('data-attachment-name')||x.textContent)).filter(Boolean);}
+
+function readDesktopTitle(doc) {
+  const titleEl = [...doc.querySelectorAll(SELECTORS.desktopTitle.join(','))].find(el => isVisible(el, { ignoreAriaHidden: true }));
+  const raw = text(titleEl?.innerText ?? titleEl?.textContent);
+  if (!raw) return { number: '', decided: false };
+  const number = raw.match(/公\s*文\s*文\s*號(?:\s*[：:]\s*|\s+)(\d{8,12})(?!\d)/)?.[1]
+    || raw.match(/\b(\d{10})\b/)?.[1]
+    || '';
+  return { number, decided: /公\s*文\s*已\s*決\s*行/.test(raw) };
+}
+
+function readContentEditor(doc) {
+  const view = doc.defaultView || globalThis;
+  const editors = [...doc.querySelectorAll(SELECTORS.contentEditor.join(','))].filter(el => isVisible(el));
+  if (editors.length !== 1) return null;
+  const editor = editors[0];
+  const rows = [...editor.querySelectorAll(':scope > *, li')].filter(el => isVisible(el) && !el.closest('input,textarea,button,select,[contenteditable="true"],.comment-text-input,#flow-opinion-input,#unit-opinion-input'));
+
+  let subject = '';
+  let agency = '';
+  let number = '';
+  let issuedDate = '';
+  let deadline = '';
+  let speed = '';
+  let restricted = false;
+  const bodyLines = [];
+  let inNote = false;
+
+  for (const el of rows) {
+    const aria = text(el.getAttribute('aria-label'));
+    const before = beforeContent(el, view);
+    const prefix = plain(aria || before).replace(/[：:]$/, '');
+    const rawText = el.tagName === 'UL' ? '' : text(el.innerText ?? el.textContent);
+    if (!rawText && !prefix) continue;
+
+    if ((/^密等/.test(prefix) && RESTRICTED_RE.test(plain(`${prefix}：${rawText}`)))
+      || (/^密等/.test(plain(rawText)) && RESTRICTED_RE.test(plain(rawText)))) {
+      restricted = true;
+      break;
+    }
+
+    const literal = LABEL_RE.exec(rawText);
+    const inlineKind = literal ? plain(literal[1]) : '';
+    const kind = inlineKind || prefix;
+    const value = literal ? rawText.slice(literal[0].length).trim() : rawText.replace(/^[：:]\s*/, '').trim();
+
+    if (kind === '主旨' || kind === '開會事由') {
+      if (!subject && value && !WORKFLOW_NOISE_RE.test(plain(value))) subject = value;
+      inNote = false;
+      continue;
+    }
+    if (kind === '發文機關' || kind === '來文機關') {
+      if (!agency && value) agency = value;
+      continue;
+    }
+    if (kind === '發文字號') {
+      if (!number && value) number = value;
+      continue;
+    }
+    if (kind === '發文日期') {
+      if (!issuedDate && value) issuedDate = value;
+      continue;
+    }
+    if (kind === '辦理期限' || kind === '限辦日期') {
+      if (!deadline && value) deadline = value;
+      continue;
+    }
+    if (kind === '速別') {
+      if (!speed && /^(最速件|速件|普通件)$/.test(plain(value))) speed = plain(value);
+      continue;
+    }
+    if (kind === '說明') {
+      inNote = true;
+      if (value && !WORKFLOW_NOISE_RE.test(plain(value))) bodyLines.push(value);
+      continue;
+    }
+    if (/^(正本|副本|抄本|附件|辦法|署名|簽名)$/.test(kind) || el.matches('.RecipientLineheight,.Signature')) {
+      inNote = false;
+      continue;
+    }
+    if (inNote && rawText && !el.querySelector('ul') && !WORKFLOW_NOISE_RE.test(plain(rawText))) {
+      bodyLines.push(rawText);
+    }
+  }
+
+  if (restricted) {
+    return { subject: '', agency: '', number: '', issuedDate: '', deadline: '', speed: '', body: '', restricted: true, source: 'content-editor' };
+  }
+  if (!subject && !agency && !bodyLines.length) return null;
+  return {
+    subject,
+    agency,
+    number,
+    issuedDate,
+    deadline,
+    speed,
+    body: bodyLines.join('\n'),
+    restricted: false,
+    source: 'content-editor'
+  };
+}
+
+function readDocNetFields(doc) {
+  const result = { subject: '', agency: '', number: '', issuedDate: '', deadline: '', body: '', restricted: false };
+  const named = name => text(doc.querySelector(`td[name="${name}"]`)?.textContent);
+  const infoText = named('管理整合資訊');
+  if (infoText) {
+    result.number = infoText.match(/(?:公文文號|文號)[：:\s]*(\d{8,12})/)?.[1] || infoText.match(/\b(\d{10})\b/)?.[1] || '';
+  }
+  result.subject = named('主旨');
+  result.agency = named('發文機關') || named('來文機關');
+
+  const paras = [...doc.querySelectorAll('div[type="div_paragraph"]')].map(p => text(p.textContent)).filter(Boolean);
+  for (const line of paras) {
+    if (/^密等[：:]/.test(plain(line)) && RESTRICTED_RE.test(plain(line))) {
+      result.restricted = true;
+      return { ...result, subject: '', agency: '', body: '' };
+    }
+    if (!result.subject && /^主\s*旨[：:]/.test(line)) result.subject = line.replace(/^主\s*旨[：:]\s*/, '').trim();
+    if (!result.agency && /^(?:來文|發文)機關[：:]/.test(line)) result.agency = line.replace(/^(?:來文|發文)機關[：:]\s*/, '').trim();
+    if (!result.number && /^發文字號[：:]/.test(line)) result.number = line.replace(/^發文字號[：:]\s*/, '').trim();
+    if (!result.issuedDate && /^發文日期[：:]/.test(line)) result.issuedDate = line.replace(/^發文日期[：:]\s*/, '').trim();
+    if (!result.deadline && /^(?:辦理期限|限辦日期)[：:]/.test(line)) result.deadline = line.replace(/^(?:辦理期限|限辦日期)[：:]\s*/, '').trim();
+    if (!result.body && /^說\s*明[：:]/.test(line)) result.body = line.replace(/^說\s*明[：:]\s*/, '').trim();
+  }
+  return result.subject || result.agency || result.number || result.restricted ? { ...result, source: 'docnet' } : null;
+}
+
+export function currentDocument(root = document) {
+  const titleMeta = readDesktopTitle(root);
+  const readOnly = !!root.body?.matches?.('.editor-read-doc:not(.editor-normal)');
+  const docs = walkSameOriginDocs(root, { visibleOnly: true });
+
+  let merged = {
+    subject: '',
+    agency: '',
+    number: titleMeta.number || '',
+    issuedDate: '',
+    deadline: '',
+    speed: '',
+    body: '',
+    restricted: false,
+    decided: titleMeta.decided,
+    readOnly,
+    source: 'generic'
+  };
+
+  for (const { doc } of docs) {
+    const ce = readContentEditor(doc);
+    if (ce) {
+      if (ce.restricted) return { ...merged, subject: '', agency: '', body: '', restricted: true, source: ce.source };
+      merged = {
+        ...merged,
+        subject: merged.subject || ce.subject,
+        agency: merged.agency || ce.agency,
+        number: merged.number || ce.number,
+        issuedDate: merged.issuedDate || ce.issuedDate,
+        deadline: merged.deadline || ce.deadline,
+        speed: merged.speed || ce.speed,
+        body: merged.body || ce.body,
+        source: ce.source
+      };
+    }
+    const dn = readDocNetFields(doc);
+    if (dn) {
+      if (dn.restricted) return { ...merged, subject: '', agency: '', body: '', restricted: true, source: dn.source };
+      merged = {
+        ...merged,
+        subject: merged.subject || dn.subject,
+        agency: merged.agency || dn.agency,
+        number: merged.number || dn.number,
+        issuedDate: merged.issuedDate || dn.issuedDate,
+        deadline: merged.deadline || dn.deadline,
+        body: merged.body || dn.body,
+        source: merged.source === 'generic' ? dn.source : merged.source
+      };
+    }
+    const sEl = first(doc, SELECTORS.subject);
+    const aEl = first(doc, SELECTORS.agency);
+    const nEl = first(doc, SELECTORS.number);
+    if (!merged.subject && sEl) merged.subject = text(sEl.value || sEl.textContent);
+    if (!merged.agency && aEl) merged.agency = text(aEl.value || aEl.textContent);
+    if (!merged.number && nEl) merged.number = text(nEl.value || nEl.textContent);
+  }
+
+  return merged;
+}
+
+function sameOriginSpeedUrl(anchor, doc) {
+  const href = anchor?.getAttribute?.('href');
+  if (!href || href === '#' || /^javascript:/i.test(href)) return null;
+  try {
+    const url = new URL(href, doc.baseURI || location.href);
+    const baseOrigin = doc.location?.origin;
+    if (baseOrigin && url.origin !== baseOrigin) return null;
+    if (!/^\/(?:SPEED30|simulator\/SPEED30)\//i.test(url.pathname)) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function nameFromAnchor(anchor, doc) {
+  const explicit = text(anchor.getAttribute('data-attachment-name') || anchor.getAttribute('download'));
+  if (explicit) return explicit;
+  const href = anchor.getAttribute('href');
+  if (href) {
+    try {
+      const url = new URL(href, doc.baseURI || location.href);
+      const param = text(url.searchParams.get('fileName') || url.searchParams.get('filename'));
+      if (param) return param;
+    } catch {}
+  }
+  return text(anchor.textContent);
+}
+
+export function readAttachments(root = document) {
+  const items = [];
+  const seen = new Set();
+  const push = item => {
+    const name = text(item.name);
+    if (!name) return;
+    const key = `${item.kind}|${name.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push({ ...item, name });
+  };
+
+  for (const { doc } of walkSameOriginDocs(root, { visibleOnly: false })) {
+    // 1. SPEED30 /Editor 左側或上方附件列（來文附件／參考附件）
+    for (const row of doc.querySelectorAll(SELECTORS.attachmentListItems)) {
+      if (row.closest('.ContentEditor,.comment-list,[aria-busy="true"]')) continue;
+      const labels = [...row.querySelectorAll('.doc-sub-list-label')].map(el => plain(el.textContent).replace(/[：:]$/, ''));
+      const kind = labels.find(l => /^(?:來文附件|(?:電子)?參考附件|附件)$/.test(l)) || '';
+      if (!kind) continue;
+      const pending = /上傳中|未上傳|待上傳|上傳失敗|待存檔|刪除中/.test(text(row.textContent));
+      const anchor = row.querySelector('a[download], a[href*="fileName="], a[href*="Download"], a[href]');
+      const name = anchor ? nameFromAnchor(anchor, doc) : text(row.querySelector('.doc-sub-list-content')?.textContent).replace(/^(?:來文附件|(?:電子)?參考附件)[：:\s]*/, '');
+      push({ name, kind, source: 'speed30-list', sameOriginUrl: sameOriginSpeedUrl(anchor, doc), pending });
+    }
+
+    // 2. SPEED30 附件 Kendo Grid（FileNameDisplay / Description）
+    for (const grid of doc.querySelectorAll('.k-grid, table')) {
+      const ths = [...grid.querySelectorAll('thead th')];
+      const fileIdx = ths.findIndex(th => /FileNameDisplay|FileName/i.test(th.getAttribute('data-field') || ''));
+      if (fileIdx < 0) continue;
+      const descIdx = ths.findIndex(th => /Description/i.test(th.getAttribute('data-field') || ''));
+      const bodyTable = grid.matches('table') ? grid : grid.querySelector('.k-grid-content table') || grid.querySelector('table');
+      const rows = [...(bodyTable?.querySelectorAll(':scope > tbody > tr') || [])];
+      for (const tr of rows) {
+        const name = text(tr.cells[fileIdx]?.textContent) || (descIdx >= 0 ? text(tr.cells[descIdx]?.textContent) : '');
+        if (name) push({ name, kind: '附件清單', source: 'speed30-grid', sameOriginUrl: null, pending: false });
+      }
+    }
+
+    // 3. 通用附件選擇器與 DocNet td[name="附件檔案"]
+    for (const node of doc.querySelectorAll(SELECTORS.attachments.join(','))) {
+      if (node.closest('.ContentEditor,.doc-sub-list-item')) continue;
+      const name = node.tagName === 'A' ? nameFromAnchor(node, doc) : text(node.getAttribute('data-attachment-name') || node.textContent);
+      push({
+        name,
+        kind: node.closest('td[name="附件檔案"]') ? 'DocNet附件' : '一般附件',
+        source: node.closest('td[name="附件檔案"]') ? 'docnet' : 'generic',
+        sameOriginUrl: node.tagName === 'A' ? sameOriginSpeedUrl(node, doc) : null,
+        pending: false
+      });
+    }
+  }
+
+  return items;
+}
+
+export function attachmentNames(root = document) {
+  return readAttachments(root).filter(item => !item.pending).map(item => item.name);
+}

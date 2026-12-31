@@ -1,6 +1,6 @@
-# 開發驗收清單（v1.0.2）
+# 開發驗收清單（v1.0.3）
 
-交接進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方。優先複驗清單與 Editor 切換、欄位診斷及擬辦欄辨識。
+最新進度見 [DEVELOPMENT-LOG.md](DEVELOPMENT-LOG.md) 最上方。已完成 v1.0.3 苗栗 SPEED30 相容性核心強化與離線回歸測試，下一步為正式站去識別化欄位診斷與實機複驗。
 
 狀態：[ ] 未開始、[~] 開發中、[x] 已完成並通過離線測試、[!] 待實機驗證、[-] 受阻。`[x]` 不代表苗栗正式站驗證。
 
@@ -53,3 +53,12 @@
 
 - [x] 清單不顯示浮動工具列，Editor 顯示並支援同源框架的單一可編輯欄位（離線）
 - [!] 苗栗實際編輯頁工具列與 DocNet 回寫
+
+## v1.0.3
+
+- [x] Kendo 鎖定欄／多層合併表頭、`DecisionDate`（「決／決存」）與民國 7 碼日期辨識（離線）
+- [x] SPEED30 `/Editor` 原函（`.ContentEditor` / `.desktop-title`）、雙意見欄（`#flow-opinion-input` / `#unit-opinion-input`）、密件與已決行阻擋（離線）
+- [x] DocNet 同源框架（`/file_system/docnet/`：`CurrOpn.htm #txtMemo`、`jdoc.htm #input_elem`）與頂層已決行保護（離線）
+- [x] 會辦控制項唯讀偵測、範本建議會辦清單、內嵌範本選單、多來源附件辨識與一次性轉換頁摘要交接（離線）
+- [x] 遞迴同源框架去識別化結構診斷（Popup 與 Editor 皆可一鍵複製，離線測試驗證零敏感資料外洩）
+- [!] 苗栗正式站實際 Kendo 表頭、Editor／DocNet 寫入、會辦表單、附件端點與 Edge 實機驗收

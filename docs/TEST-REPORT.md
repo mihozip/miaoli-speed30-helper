@@ -13,3 +13,16 @@ v1.0.1 回歸：新增 Kendo `SubjectDisplay`／`SourceDepartment`／`Deadline` 
 ## v1.0.2
 
 npm test 共 13 項通過。清單翻頁維持待辦讀取且無工具列。Chromium 載入未封裝擴充功能，以 Playwright 攔截 SPEED30 路徑回傳虛構頁面，驗證 Editor 顯示、同源框架草稿填入及返回首頁移除工具列。未登入正式站。
+
+## v1.0.3
+
+測試日期：2026-12-31。命令：`npm test`。結果：**14 項通過、0 項失敗**。
+
+新增與擴充之離線驗證項目：
+- Kendo Grid 鎖定欄（`.k-grid-header-locked` / `.k-grid-content-locked`）+ 捲動欄分離表頭、`DecisionDate`（「決存」）歸入待歸檔與民國 7 碼日期解析。
+- SPEED30 `/Editor` 頁面（`.desktop-title`、`.ContentEditor`、`#flow-opinion-input`、`#unit-opinion-input`、`.doc-sub-list` 附件與上傳中過濾、會辦按鈕與表單唯讀偵測、已決行阻擋、密件偵測阻擋）。
+- DocNet 同源框架（`/file_system/docnet/frame/CurrOpn.htm #txtMemo` 與 `/file_system/docnet/jdocs2/jdoc.htm #input_elem` 貼上回讀驗證）及頂層頁面已決行對子框架之寫入保護。
+- 嚴格去識別化欄位診斷測試：確認主旨、機關名、10 碼文號、附件檔名與人名皆不出現在輸出 JSON 中。
+- Playwright Chromium 載入未封裝擴充功能，驗證雙意見欄切換、內嵌常用範本點選填入、會辦偵測、一次性 session 暫存交接至轉換預覽頁並立即清除、離開 Editor 移除工具列。
+
+限制：所有測試皆於離線模擬站與 Playwright 請求攔截環境完成，**尚未**以苗栗正式站授權帳號實機驗證，亦未完成 Edge 正式站驗收。

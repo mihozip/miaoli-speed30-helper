@@ -1,5 +1,16 @@
 # 版本紀錄
 
+## v1.0.3（2026-12-31）
+
+- **待辦清單辨識**：支援 Kendo Grid 鎖定欄與多層合併表頭、擴充 `data-field` 與表頭候選、辨識 `DecisionDate`（「決／決存」）為待歸檔並支援民國 7 碼日期。
+- **Editor 與 DocNet 擬辦**：支援 SPEED30 `/Editor`（`.ContentEditor`、`.desktop-title`、`#flow-opinion-input`、`#unit-opinion-input`）與 DocNet 同源框架（`/file_system/docnet/` 的 `#txtMemo`、`#input_elem`）；新增多意見欄切換、頂層與框架已決行／唯讀／遮罩保護、密件偵測阻擋。
+- **會辦與附件**：新增原站會辦入口／表單唯讀偵測與範本建議會辦清單（不自動送出）；支援 SPEED30 `.doc-sub-list`、附件 Grid 與 DocNet 附件區讀取並套用命名建議。
+- **工具列與診斷**：常用範本改為 Shadow DOM 內嵌選單；轉公告／行事曆支援一次性 `storage.session` 摘要交接並立即清除；升級遞迴框架去識別化欄位診斷（Popup 與 Editor 皆可一鍵複製）。正式站相容性仍列待實機驗證。
+
+## v1.0.2（2026-12-31）
+
+- 簽辦工具列限定於 SUPERDESK 編輯頁。清單頁繼續讀取待辦，離開編輯頁會移除工具列。
+
 ## v1.0.1（2026-12-31）
 
 - 依使用者回報「待辦數量、主旨可讀，其餘無效」補強苗栗候選 Kendo 欄位代碼，支援同源框架內容腳本。
@@ -16,7 +27,3 @@
 - v1.0：加入預設關閉的 AI Provider 介面、24 筆虛構公文模擬站與自動化測試。
 
 所有苗栗正式站欄位與流程仍依 `docs/PENDING-VERIFICATION.md` 待實機驗證。
-
-## v1.0.2
-
-簽辦工具列限定於 SUPERDESK 編輯頁。清單頁繼續讀取待辦，離開編輯頁會移除工具列。
