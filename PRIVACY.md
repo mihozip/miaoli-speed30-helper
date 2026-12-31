@@ -19,7 +19,7 @@
 
 ### 3. 密件與行政安全保護
 - 偵測到「密件」或「限閱」公文時，本擴充功能立即停止擷取，並禁止暫存為公告草稿或送交任何本機 AI 模型。
-- 本擴充功能**不自動執行**正式簽核、決行、傳送會辦、歸檔或校網對外公開（確定新增）；所有正式行政行為均保留承辦人於原系統人工確認。
+- 本擴充功能**不自動執行**正式簽核、決行、傳送會辦或校網對外公開（確定新增）。**自動歸檔預設關閉**（原始碼現已實作選配入口並於離線環境測試，正式站彈窗仍待實機驗證）；主動啟用後，每次執行前仍須跳出明確風險警訊（提醒誤歸檔與難以撤回風險）並經使用者勾選確認本次名單，且強制排除密件／限閱、併案、缺欄或異常案件改由人工接管。
 
 ### 4. 網路連線透明揭露
 本擴充功能僅在下列明確且受限的情境下與外部或指定網站通訊：
@@ -48,5 +48,5 @@ https://github.com/mihozip/miaoli-speed30-helper/issues
   - Required host permission is strictly limited to `https://od30.miaoli.gov.tw/SPEED30/*` (Miaoli County Government official document portal for public schools).
   - Optional host permissions (`https://ssin.mlc.edu.tw/*`, `http://127.0.0.1/*`, `http://localhost/*`) are disabled by default and requested only when explicitly enabled by the user.
   - Optional daily / manual update check sends an unauthenticated, cookie-free read-only `GET` request (at most once per 24 hours, toggleable in Settings) to the public GitHub Releases API to detect new versions.
-- **Human-in-the-Loop**: The extension never bypasses login/CAPTCHA and never auto-submits approvals, archives, or public school website announcements. All official submissions require manual confirmation.
+- **Human-in-the-Loop**: The extension never bypasses login/CAPTCHA and never auto-submits approvals, countersigns, or public school website announcements. Auto-archiving is opt-in and disabled by default (implemented and verified offline; real-portal dialog DOM remains pending verification); every execution displays an explicit risk warning, requires active confirmation for the exact batch, and skips/halts confidential, merged, incomplete, or mismatched items for manual handling.
 - **Contact / Source Code**: https://github.com/mihozip/miaoli-speed30-helper

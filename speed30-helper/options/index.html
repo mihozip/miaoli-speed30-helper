@@ -9,6 +9,13 @@
     <div class="row"><label for="role">職務</label><select id="role"></select></div>
     <div class="row"><label for="themePreset">視窗主題顏色（預設自動跟隨公文系統主題色）</label><select id="themePreset"></select></div>
     <div class="row"><label for="schoolWebEnabled">啟用苗栗校網（ssin.mlc.edu.tw）公告草稿自動帶入提示條（選配，需授權校網單一網域；絕不自動送出）</label><input id="schoolWebEnabled" type="checkbox"></div>
+    <details id="autoArchiveDetails" style="margin:10px 0;padding:8px 10px;border:1px solid #e6b8b8;border-radius:8px">
+      <summary style="cursor:pointer;font-weight:700">進階選配：輔助自動歸檔（預設關閉，高風險操作）</summary>
+      <div style="margin-top:8px">
+        <p class="notice">⚠️ 自動歸檔會直接點擊原站歸檔視窗之最終送出／確認按鈕，實際變更正式公文狀態，誤歸檔可能難以撤回。啟用後<strong>每次執行前仍必須閱讀風險警訊並主動確認本次名單</strong>；密件／限閱、併案、缺欄、文號不符或欄位未帶入時會自動跳過或立即中止，交由人工接管。苗栗正式站送歸檔彈窗結構尚未實機驗證 [!]。</p>
+        <div class="row"><label for="autoArchiveEnabled">啟用「輔助自動歸檔」入口（預設關閉）</label><input id="autoArchiveEnabled" type="checkbox"></div>
+      </div>
+    </details>
     <details id="aiDetails" style="margin:10px 0;padding:8px 10px;border:1px solid #d4e2f0;border-radius:8px">
       <summary style="cursor:pointer;font-weight:700">進階選配：本機 AI 模型擴充（預設關閉，有需要再展開）</summary>
       <div style="margin-top:8px">

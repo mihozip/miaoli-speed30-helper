@@ -162,6 +162,115 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
           </body></html>`
         });
       }
+      if (url.includes('/SPEED30/Home/Index')) {
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><html lang="zh-Hant"><body>
+            <form id="HomeIndex"><a id="WaitForSendToArchiveDetail" href="#">待歸檔</a></form>
+          </body></html>`
+        });
+      }
+      if (url.includes('/SPEED30/ListAutoArchive')) {
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><html lang="zh-Hant"><body>
+            <main data-speed-funcid="ToDoCaseHandling">
+              <div id="ToDoGrid" class="k-grid">
+                <div class="k-grid-header"><table><thead><tr>
+                  <th>文</th><th>密</th><th>決</th><th>動作</th>
+                  <th data-field="DocNumber">公文文號</th>
+                  <th data-field="SubjectDisplay">主旨</th>
+                  <th data-field="Status">辦理狀態</th>
+                </tr></thead></table></div>
+                <div class="k-grid-content"><table><tbody>
+                  <tr data-doc="1150012360">
+                    <td>函</td><td></td><td>註記完成</td>
+                    <td><a data-speed-id="DecisionArchiveNotes" href="#" onclick="window.__wrongNoteClicked=true;return false;">決行歸檔註記</a> <a data-speed-id="SendToArchive" href="#" onclick="window.__openAutoDlg('1150012360','1150012360','0101','01','3年');return false;">送歸檔</a></td>
+                    <td>1150012360</td><td>虛構自動歸檔合格案件</td><td>辦理中</td>
+                  </tr>
+                  <tr data-doc="1150012361">
+                    <td>函</td><td><span class="gi-permission-secret"></span></td><td>決</td>
+                    <td><a data-speed-id="SendToArchive" href="#" onclick="window.__secretAutoOpened=true;return false;">送歸檔</a></td>
+                    <td>1150012361</td><td>虛構自動歸檔密件</td><td>辦理中</td>
+                  </tr>
+                  <tr data-doc="1150012362">
+                    <td>函</td><td></td><td>註記完成</td>
+                    <td><a data-speed-id="SendToArchive" href="#" onclick="window.__openAutoDlg('1150012362','1150099999','0101','01','3年');return false;">送歸檔</a></td>
+                    <td>1150012362</td><td>虛構彈窗文號不符案件</td><td>辦理中</td>
+                  </tr>
+                  <tr data-doc="1150012363">
+                    <td>函</td><td></td><td>註記完成</td>
+                    <td><a data-speed-id="SendToArchive" href="#" onclick="window.__openAutoDlg('1150012363','1150012363','','01','3年');return false;">送歸檔</a></td>
+                    <td>1150012363</td><td>虛構彈窗缺分類號案件</td><td>辦理中</td>
+                  </tr>
+                </tbody></table></div>
+              </div>
+            </main>
+            <input type="hidden" data-speed-id="RequiredClassificationNumber" value="True">
+            <input type="hidden" data-speed-id="RequiredFolderNumber" value="True">
+            <div class="k-window" id="autoWin" hidden>
+              <form id="SendToArchiveDialog">
+                <input id="DocNumber" value="">
+                <input id="ClassificationNumberIdentity" value="">
+                <input id="FolderNumber" value="">
+                <input id="RetentionPeriod" value="">
+                <div class="field-validation-error" hidden></div>
+                <a data-speed-control="SendToArchive" href="#" onclick="window.__autoSaved.push(document.getElementById('DocNumber').value);const tr=document.querySelector('tr[data-doc=&quot;'+window.__currentAutoRow+'&quot;]');if(tr)tr.remove();document.getElementById('autoWin').hidden=true;return false;">確認送歸檔</a>
+              </form>
+            </div>
+            <script>
+              window.__autoSaved = [];
+              window.__wrongNoteClicked = false;
+              window.__openAutoDlg = (rowNo, dlgNo, cls, folder, ret) => {
+                window.__currentAutoRow = rowNo;
+                document.getElementById('DocNumber').value = dlgNo;
+                document.getElementById('ClassificationNumberIdentity').value = cls;
+                document.getElementById('FolderNumber').value = folder;
+                document.getElementById('RetentionPeriod').value = ret;
+                document.getElementById('autoWin').hidden = false;
+              };
+            </script>
+          </body></html>`
+        });
+      }
+      if (url.includes('/SPEED30/ListToolbarArchive')) {
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><html lang="zh-Hant"><body>
+            <main data-speed-funcid="ToDoCaseHandling">
+              <div class="toolbar">
+                <a id="topNoteBtn" data-speed-id="DecisionArchiveNotes" href="#" onclick="window.__wrongNoteClicked=true;return false;">決行歸檔註記</a>
+                <a id="topArchiveBtn" data-speed-id="SendToArchive" class="k-state-disabled" href="#" onclick="if(this.classList.contains('k-state-disabled'))return false;window.__toolbarArchiveOpened=(window.__toolbarArchiveOpened||0)+1;document.getElementById('mockArchiveDlg').hidden=false;return false;">送歸檔</a>
+              </div>
+              <div id="ToDoGrid" class="k-grid">
+                <div class="k-grid-header"><table><thead><tr>
+                  <th>選</th><th>文</th><th>決</th>
+                  <th data-field="DocNumber">公文文號</th>
+                  <th data-field="SubjectDisplay">主旨</th>
+                  <th data-field="Status">狀態</th>
+                </tr></thead></table></div>
+                <div class="k-grid-content"><table><tbody>
+                  <tr>
+                    <td><input type="checkbox" onchange="document.getElementById('topArchiveBtn').classList.toggle('k-state-disabled', !this.checked);window.__selectedDoc=this.checked?'1150012350':'';"></td>
+                    <td>函</td><td>決行歸檔註記完成</td>
+                    <td>1150012350</td>
+                    <td>虛構工具列單選送歸檔案件</td>
+                    <td>辦理中</td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" onchange="window.__selectedOther=this.checked;"></td>
+                    <td>函</td><td>尚未註記</td>
+                    <td>1150012351</td>
+                    <td>虛構未完成註記案件</td>
+                    <td>辦理中</td>
+                  </tr>
+                </tbody></table></div>
+              </div>
+            </main>
+            <div id="mockArchiveDlg" hidden><button type="button" id="mockFinalArchiveSave" onclick="window.__finalArchiveSaved=true">確定送出</button></div>
+          </body></html>`
+        });
+      }
       if (url.includes('/SPEED30/List')) {
         return route.fulfill({
           contentType: 'text/html; charset=utf-8',
@@ -169,33 +278,59 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
             <main data-speed-funcid="ToDoCaseHandling">
               <div id="ToDoGrid" class="k-grid">
                 <div class="k-grid-header"><table><thead><tr>
-                  <th>文</th><th>速</th><th>密</th><th>決</th>
+                  <th>文</th><th>速</th><th>密</th><th>決</th><th>動作</th>
                   <th data-field="DocNumber">公文文號</th>
                   <th data-field="SubjectDisplay">主旨</th>
                   <th>承辦單位</th>
                   <th data-field="SourceDepartment">來文單位</th>
                   <th data-field="Deadline">限辦日期</th>
+                  <th data-field="Status">辦理狀態</th>
                 </tr></thead></table></div>
                 <div class="k-grid-content"><table><tbody>
                   <tr>
-                    <td>函</td><td>速</td><td></td><td>決</td>
+                    <td>函</td><td>速</td><td></td><td>115/12/30</td>
+                    <td><a data-speed-id="DecisionArchiveNotes" href="#" onclick="window.__wrongNoteClicked=true;return false;">決行歸檔註記</a> <a data-speed-id="SendToArchive" href="#" onclick="window.__archiveOpened=(window.__archiveOpened||0)+1;document.getElementById('mockArchiveDlg').hidden=false;return false;">送歸檔</a></td>
                     <td><a data-speed-id="docNumber" href="${site}SUPERDESK/SUPERDESK/Editor/Rich">1150012345 (線)</a></td>
                     <td>虛構資訊安全研習通知</td>
                     <td>模擬總務處</td>
                     <td>虛構縣府教育處</td>
                     <td>115/12/30</td>
+                    <td>辦理中</td>
                   </tr>
                   <tr>
-                    <td>函</td><td>最</td><td>密</td><td></td>
-                    <td>1150012346 (線)</td>
+                    <td><span class="gi-doc-receipt"></span></td>
+                    <td><span class="gi-urgency-most"></span></td>
+                    <td><span class="gi-permission-secret"></span></td>
+                    <td>決</td><td></td>
+                    <td><span class="gi-combine"></span>1150012346 (線)</td>
                     <td>虛構密件不可擷取</td>
                     <td>模擬人事室</td>
                     <td>虛構人事處</td>
                     <td>115/12/31</td>
+                    <td>辦理中</td>
+                  </tr>
+                  <tr>
+                    <td>函</td><td></td><td></td><td><a data-speed-id="DecisionArchiveNotes" href="#" title="決行歸檔註記"></a></td><td></td>
+                    <td>1150012348 (線)</td>
+                    <td>虛構純圖示尚未註記案件</td>
+                    <td>模擬教務處</td>
+                    <td>虛構縣府教育處</td>
+                    <td>115/12/31</td>
+                    <td>辦理中</td>
+                  </tr>
+                  <tr>
+                    <td>函</td><td></td><td></td><td>決行歸檔註記完成</td><td></td>
+                    <td>1150012347 (線)</td>
+                    <td>虛構待辦區註記完成可送歸檔</td>
+                    <td>模擬學務處</td>
+                    <td>虛構縣府教育處</td>
+                    <td></td>
+                    <td>辦理中</td>
                   </tr>
                 </tbody></table></div>
               </div>
             </main>
+            <div id="mockArchiveDlg" hidden><button type="button" id="mockFinalArchiveSave" onclick="window.__finalArchiveSaved=true">確定送出</button></div>
           </body></html>`
         });
       }
@@ -208,8 +343,24 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     await inlineBar.waitFor({ timeout: 5000 });
     assert.equal(await page.locator('#speed30-helper-host').count(), 0);
     assert.equal(await inlineBar.locator('#bar button').count(), 3);
-    assert.equal(await page.locator('.speed30-due-badge').count(), 2);
+    assert.equal(await page.locator('.speed30-due-badge').count(), 3);
     assert.equal(await page.locator('.speed30-row-secret').count(), 1);
+    assert.equal(await page.locator('.speed30-archive-badge').count(), 3);
+    const parsedDocs = await worker.evaluate(() => chrome.storage.session.get('speed30CurrentDocuments'));
+    const secretDoc = parsedDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012346');
+    assert.equal(secretDoc.restricted, true);
+    assert.equal(secretDoc.merged, true);
+    assert.equal(secretDoc.category, '收文');
+    assert.equal(secretDoc.speed, '最速件');
+    const readyArchiveDoc = parsedDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012345');
+    assert.equal(readyArchiveDoc.archiveReady, true);
+    assert.equal(readyArchiveDoc.hasArchiveLink, true);
+    const todoAnnotatedDoc = parsedDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012347');
+    assert.equal(todoAnnotatedDoc.archiveReady, true);
+    assert.equal(todoAnnotatedDoc.status, '辦理中');
+    const iconOnlyDoc = parsedDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012348');
+    assert.equal(iconOnlyDoc.archiveReady, false);
+    assert.equal(iconOnlyDoc.decision, null);
     // 驗證自動跟隨原站綠色主題（#2a6f4e），而非寫死藍色
     await page.waitForFunction(() => document.getElementById('speed30-inline-bar')?.style.getPropertyValue('--s30-primary') === '#2a6f4e', null, { timeout: 3000 });
     // 驗證自動更新橫幅顯示並可一鍵略過此版
@@ -225,6 +376,8 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     await modal.waitFor({ timeout: 3000 });
     assert.equal(context.pages().length, pagesBefore);
     assert.equal(await modal.locator('#mAiDetails').evaluate(el => el.open), false);
+    assert.equal(await modal.locator('#mAutoArchiveDetails').evaluate(el => el.open), false);
+    assert.equal(await modal.locator('#mAutoArchiveEnabled').isChecked(), false);
     assert.equal(await modal.locator('#mDiagDetails').evaluate(el => el.open), false);
     assert.match(await modal.locator('#mVersionTitle').textContent(), /v1\.3\.2/);
     assert.equal(await modal.locator('#mCheckUpdate').isVisible(), true);
@@ -250,9 +403,140 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(await modal.locator('#tplList option').count(), 24);
     await modal.locator('.tab[data-tab="archive"]').click();
     await modal.locator('#archiveFrame').waitFor({ state: 'visible', timeout: 3000 });
-    await page.keyboard.press('Escape');
+    const archiveFrame = page.frameLocator('#speed30-settings-modal #archiveFrame');
+    await archiveFrame.locator('#openNext').waitFor({ timeout: 3000 });
+    // 驗證待歸檔核對頁顯示風險提醒、包含「辦理中但決行歸檔註記完成」案件、排除純圖示未註記案件，且「開啟下一筆安全待歸檔」自動跳過密件併案、只開啟歸檔視窗不按下最終確定鍵
+    await archiveFrame.locator('#list .doc').first().waitFor({ timeout: 3000 });
+    const archiveListText = await archiveFrame.locator('#list').textContent();
+    assert.match(archiveListText, /虛構待辦區註記完成可送歸檔/);
+    assert.doesNotMatch(archiveListText, /虛構純圖示尚未註記案件/);
+    assert.match(archiveListText, /密件／限閱/);
+    assert.match(archiveListText, /併案公文/);
+    await archiveFrame.locator('#openNext').click();
     await modal.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await page.evaluate(() => window.__archiveOpened), 1);
+    assert.equal(await page.evaluate(() => !!window.__wrongNoteClicked), false);
+    assert.equal(await page.evaluate(() => !!window.__finalArchiveSaved), false);
+    assert.equal(await page.locator('#mockArchiveDlg').isVisible(), true);
     assert.equal(context.pages().length, pagesBefore);
+
+    // 1b. 驗證清單上方工具列 a[data-speed-id="DecisionArchiveNotes"]（勾選單列解除 disabled 後只開啟視窗、絕不觸發最終確定鍵）
+    await page.goto(site + 'ListToolbarArchive');
+    await inlineBar.waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('.speed30-archive-badge').count(), 1);
+    const toolbarDocs = await worker.evaluate(() => chrome.storage.session.get('speed30CurrentDocuments'));
+    const tbDoc = toolbarDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012350');
+    assert.equal(tbDoc.archiveReady, true);
+    assert.equal(tbDoc.hasArchiveLink, true);
+    const tbPending = toolbarDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012351');
+    assert.equal(tbPending.archiveReady, false);
+    await inlineBar.locator('[data-cmd="modal:archive"]').click();
+    await modal.waitFor({ timeout: 3000 });
+    const archiveFrameTb = page.frameLocator('#speed30-settings-modal #archiveFrame');
+    await archiveFrameTb.locator('#list .doc').first().waitFor({ timeout: 3000 });
+    assert.match(await archiveFrameTb.locator('#list').textContent(), /虛構工具列單選送歸檔案件/);
+    assert.doesNotMatch(await archiveFrameTb.locator('#list').textContent(), /虛構未完成註記案件/);
+    await archiveFrameTb.locator('#openNext').click();
+    await modal.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await page.evaluate(() => window.__selectedDoc), '1150012350');
+    assert.equal(await page.evaluate(() => window.__toolbarArchiveOpened), 1);
+    assert.equal(await page.evaluate(() => !!window.__wrongNoteClicked), false);
+    assert.equal(await page.evaluate(() => !!window.__finalArchiveSaved), false);
+    assert.equal(await page.locator('#mockArchiveDlg').isVisible(), true);
+
+    // 1c. 驗證選配「輔助自動歸檔」：預設關閉不可執行 → 啟用後仍必先跳出風險警訊與同意勾選 → Esc 取消零送出 → 合格送出移除 → 密件跳過 → 文號不符／缺分類號立即中止交人工
+    await page.goto(site + 'ListAutoArchive');
+    await inlineBar.waitFor({ timeout: 5000 });
+    await inlineBar.locator('[data-cmd="modal:archive"]').click();
+    await modal.waitFor({ timeout: 3000 });
+    const autoFrame = page.frameLocator('#speed30-settings-modal #archiveFrame');
+    await autoFrame.locator('#list .doc').first().waitFor({ timeout: 3000 });
+    assert.match(await autoFrame.locator('#autoArchiveBtn').textContent(), /預設關閉/);
+    await autoFrame.locator('#autoArchiveBtn').click();
+    assert.equal(await autoFrame.locator('#riskModal').isVisible(), false);
+    assert.match(await autoFrame.locator('#summary').textContent(), /預設關閉/);
+    // 即使從背景強行呼叫也必須被預設關閉擋下
+    const blockedByDefault = await autoFrame.locator('body').evaluate(() =>
+      chrome.runtime.sendMessage({
+        type: 'EXECUTE_AUTO_ARCHIVE_ITEM',
+        riskConfirmed: true,
+        item: { id: '1150012360', number: '1150012360', subject: '虛構自動歸檔合格案件', category: '函', archiveReady: true }
+      })
+    );
+    assert.equal(blockedByDefault.status, 'aborted');
+    assert.match(blockedByDefault.reason, /尚未在個人設定中啟用/);
+    // 驗證原站本身不可冒充 archive 頁面呼叫自動歸檔
+    const blockedOrigin = await page.evaluate(() =>
+      chrome.runtime?.sendMessage?.({ type: 'EXECUTE_AUTO_ARCHIVE_ITEM', riskConfirmed: true, item: { id: '1150012360' } })
+    ).catch(() => ({ ok: false }));
+    assert.notEqual(blockedOrigin?.status, 'submitted');
+
+    // 主動至「個人設定」開啟輔助自動歸檔
+    await modal.locator('.tab[data-tab="general"]').click();
+    await modal.locator('#mAutoArchiveDetails > summary').click();
+    await modal.locator('#mAutoArchiveEnabled').check();
+    await modal.locator('#mSaveAutoArchive').click();
+    assert.match(await modal.locator('#mAutoArchiveStatus').textContent(), /設定已儲存並即時套用/);
+
+    // 回到待歸檔核對頁：驗證風險警訊強制勾選、Esc 取消零送出（且保留外層視窗）
+    await modal.locator('.tab[data-tab="archive"]').click();
+    await autoFrame.locator('#autoArchiveBtn').click();
+    await autoFrame.locator('#riskModal').waitFor({ state: 'visible', timeout: 3000 });
+    assert.equal(await autoFrame.locator('#riskConfirmGo').isDisabled(), true);
+    assert.match(await autoFrame.locator('#riskLines').textContent(), /誤歸檔/);
+    assert.match(await autoFrame.locator('#riskSkippedList').textContent(), /密件/);
+    await autoFrame.locator('#riskAck').focus();
+    await page.keyboard.press('Escape');
+    await autoFrame.locator('#riskModal').waitFor({ state: 'hidden', timeout: 3000 });
+    assert.equal(await modal.isVisible(), true);
+    assert.deepEqual(await page.evaluate(() => window.__autoSaved), []);
+
+    // (a) 勾選合格案件 1150012360 與密件 1150012361：驗證同意核取方塊已歸零、送出僅 1150012360 且確認移出清單、密件完全未被開啟
+    await autoFrame.locator('#list .doc', { hasText: '1150012360' }).locator('input[type="checkbox"]').check();
+    await autoFrame.locator('#list .doc', { hasText: '1150012361' }).locator('input[type="checkbox"]').check();
+    await autoFrame.locator('#autoArchiveBtn').click();
+    await autoFrame.locator('#riskModal').waitFor({ state: 'visible', timeout: 3000 });
+    assert.equal(await autoFrame.locator('#riskAck').isChecked(), false);
+    assert.equal(await autoFrame.locator('#riskConfirmGo').isDisabled(), true);
+    await autoFrame.locator('#riskAck').check();
+    await autoFrame.locator('#riskConfirmGo').click();
+    await autoFrame.locator('#batchResult').waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await autoFrame.locator('#batchResult').textContent(), /已點擊送出 1 筆（其中 1 筆已確認自清單移出）/);
+    assert.match(await autoFrame.locator('#batchResult').textContent(), /跳過交人工 1 筆/);
+    assert.deepEqual(await page.evaluate(() => window.__autoSaved), ['1150012360']);
+    assert.equal(await page.evaluate(() => !!window.__wrongNoteClicked), false);
+    assert.equal(await page.evaluate(() => !!window.__secretAutoOpened), false);
+
+    // (b) 執行彈窗文號不符案件 1150012362：驗證立即中止且未按下送出鍵
+    await autoFrame.locator('#clear').click();
+    await autoFrame.locator('#list .doc', { hasText: '1150012362' }).locator('input[type="checkbox"]').check();
+    await autoFrame.locator('#autoArchiveBtn').click();
+    await autoFrame.locator('#riskModal').waitFor({ state: 'visible', timeout: 3000 });
+    await autoFrame.locator('#riskAck').check();
+    await autoFrame.locator('#riskConfirmGo').click();
+    await autoFrame.locator('#batchResult').waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await autoFrame.locator('#batchResult').textContent(), /中止人工接管/);
+    assert.match(await autoFrame.locator('#batchResult').textContent(), /不符/);
+    assert.deepEqual(await page.evaluate(() => window.__autoSaved), ['1150012360']);
+    assert.equal(await page.locator('#autoWin').isVisible(), true);
+
+    // (c) 執行彈窗缺分類號案件 1150012363：驗證立即中止且未按下送出鍵
+    await autoFrame.locator('#clear').click();
+    await autoFrame.locator('#list .doc', { hasText: '1150012363' }).locator('input[type="checkbox"]').check();
+    await autoFrame.locator('#autoArchiveBtn').click();
+    await autoFrame.locator('#riskModal').waitFor({ state: 'visible', timeout: 3000 });
+    await autoFrame.locator('#riskAck').check();
+    await autoFrame.locator('#riskConfirmGo').click();
+    await autoFrame.locator('#batchResult').waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await autoFrame.locator('#batchResult').textContent(), /分類號/);
+    assert.deepEqual(await page.evaluate(() => window.__autoSaved), ['1150012360']);
+    await modal.locator('#closeModal').click();
+    await modal.waitFor({ state: 'detached', timeout: 3000 });
+    // 測完把 autoArchiveEnabled 切回預設關閉（保持後續 Editor 測試乾淨）
+    await worker.evaluate(async () => {
+      const o = await chrome.storage.local.get('speed30Settings');
+      await chrome.storage.local.set({ speed30Settings: { ...(o.speed30Settings || {}), autoArchiveEnabled: false } });
+    });
 
     // 2. 進入 Editor 頁：因角色為總務主任且偵測到前手組長已擬辦，自動切入「核稿／批示」模式（頂部直接顯示「如擬」並可一鍵切回自行擬辦）
     await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/Rich');
@@ -342,6 +626,16 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     }, site + 'Home/');
     await inlineBar.waitFor({ state: 'detached', timeout: 3000 });
     assert.equal(await page.locator('li.speed30-nav-item').count(), 0);
+
+    // 5. 首頁（#HomeIndex）可辨識為已登入狀態（不注入工具條）
+    await worker.evaluate(() => chrome.storage.local.remove('speed30CheckLog'));
+    await page.goto(site + 'Home/Index');
+    await page.locator('#HomeIndex').waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#speed30-inline-bar').count(), 0);
+    const logObj = await worker.evaluate(() => chrome.storage.local.get('speed30CheckLog'));
+    const allEvents = Object.values(logObj.speed30CheckLog || {}).flatMap(d => d.events || []);
+    assert(allEvents.some(e => e.source === 'page_visit'));
     await page.close();
   } finally {
     await context.close();

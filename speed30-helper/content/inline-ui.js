@@ -1,14 +1,14 @@
 import {getGrid, getGridRows, getGridColumnIndices, readGrid} from '../adapters/miaoli-speed30/grid.js';
 import {currentDocument, readAttachments} from '../adapters/miaoli-speed30/document.js';
 import {opinionField, opinionCandidatesInfo, editorEnvironment, getOpinion, applyOpinionConfirmed} from '../adapters/miaoli-speed30/editor.js';
-import {classifyStatus, inspectCountersign} from '../adapters/miaoli-speed30/workflow.js';
+import {isArchivableDoc, inspectCountersign} from '../adapters/miaoli-speed30/workflow.js';
 import {isEditorPage} from './page-detector.js';
 import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
 import {loadTemplates, saveTemplates, recommendTemplates, isSupervisorRole} from '../modules/templates/templates.js';
 import {attachmentNames as rename} from '../modules/attachments/naming.js';
 import {AI_TASKS, buildPromptPayload, extractDraftOptions} from '../modules/ai/provider.js';
 import {detectHostThemeColor, resolveThemePalette, applyPaletteVars} from '../modules/theme/detect.js';
-import {getSettings, getDetectedThemeHex, setDetectedThemeHex} from '../shared/storage.js';
+import {getSettings, getDetectedThemeHex, setDetectedThemeHex, isContextInvalidatedError, isExtensionContextInvalidated} from '../shared/storage.js';
 import {deadlineStatus} from '../shared/utils.js';
 
 const BAR_ID = 'speed30-inline-bar';
@@ -32,17 +32,15 @@ async function copyText(value) {
 }
 
 async function sendRuntime(msg) {
+  if (isExtensionContextInvalidated()) {
+    return { ok: false, error: '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁。' };
+  }
   try {
-    if (typeof chrome?.runtime?.getURL === 'function') chrome.runtime.getURL('');
-    if (typeof chrome?.runtime?.getManifest === 'function' && !chrome.runtime.id) {
-      return { ok: false, error: '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁。' };
-    }
     return await chrome.runtime.sendMessage(msg);
   } catch (e) {
-    const invalidated = /Extension context invalidated/i.test(String(e?.message || e || ''));
     return {
       ok: false,
-      error: invalidated
+      error: isContextInvalidatedError(e)
         ? '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁。'
         : '無法連線至擴充功能背景服務'
     };
@@ -59,6 +57,7 @@ function ensureRowStyle() {
     .speed30-due-badge.today{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}
     .speed30-due-badge.soon{background:#fef3c7;color:#854d0e;border:1px solid #fcd34d}
     .speed30-row-secret{display:inline-block;margin-left:6px;font:600 11px/1.3 'Microsoft JhengHei',sans-serif;padding:1px 6px;border-radius:4px;background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db;vertical-align:middle}
+    .speed30-archive-badge{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font:700 11px/1.3 'Microsoft JhengHei',sans-serif;background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;vertical-align:middle;white-space:nowrap}
     .speed30-nav-item.speed30-nav-first{margin-left:10px;position:relative}
     .speed30-nav-item.speed30-nav-first::before{content:'';position:absolute;left:-6px;top:6px;bottom:6px;width:1px;background:#cbd5e1}
     .speed30-nav-item a{cursor:pointer;text-decoration:none}
@@ -325,13 +324,34 @@ function decorateListRows(docs) {
         targetCell.append(badge);
       }
     }
+
+    // 3. 決行歸檔註記完成（可送歸檔）列加上低干擾「可送歸檔」徽章
+    const archiveTargetCell = (idx.decision >= 0 && cells[idx.decision])
+      || (idx.status >= 0 && cells[idx.status])
+      || (idx.number >= 0 && cells[idx.number]);
+    if (archiveTargetCell) {
+      const existingArchive = archiveTargetCell.querySelector('.speed30-archive-badge');
+      if (isArchivableDoc(doc)) {
+        const label = doc.archiveReady ? '可送歸檔' : '待歸檔';
+        if (!existingArchive || existingArchive.textContent !== label) {
+          existingArchive?.remove();
+          const badge = document.createElement('span');
+          badge.className = 'speed30-archive-badge';
+          badge.textContent = label;
+          badge.title = '決行歸檔註記已完成，可至「待歸檔核對」或於原站人工送歸檔';
+          archiveTargetCell.append(badge);
+        }
+      } else {
+        existingArchive?.remove();
+      }
+    }
   });
 }
 
 function renderListBar(host, docs) {
   const root = host.shadowRoot;
   const bar = root.getElementById('bar');
-  const archiveCount = docs.filter(d => classifyStatus(d.status, d.decision) === 'archive').length;
+  const archiveCount = docs.filter(isArchivableDoc).length;
   const urgentCount = docs.filter(d => ['overdue', 'today', 'soon'].includes(deadlineStatus(d.deadline).code)).length;
 
   bar.replaceChildren();
@@ -363,7 +383,7 @@ function renderListBar(host, docs) {
   const hint = document.createElement('span');
   hint.className = 'hint';
   hint.textContent = docs.length
-    ? `本頁 ${docs.length} 筆${urgentCount ? `｜急件 ${urgentCount} 筆` : ''}`
+    ? `本頁 ${docs.length} 筆${archiveCount ? `｜可送歸檔 ${archiveCount} 筆` : ''}${urgentCount ? `｜急件 ${urgentCount} 筆` : ''}`
     : '公文小助手就緒';
   bar.append(spacer, hint);
   renderUpdateBanner(host).catch(() => {});
@@ -382,6 +402,10 @@ async function renderEditorBar(host) {
   const candidates = opinionCandidatesInfo();
   const settings = await getSettings();
   const allTemplates = await loadTemplates();
+  if (isExtensionContextInvalidated()) {
+    unmountInlineUI();
+    return;
+  }
   const supervisor = isSupervisorRole(settings.role);
   const currentDocKey = `${doc.number || ''}|${doc.subject || ''}`;
   if (currentDocKey !== reviewModeDocKey) {
@@ -478,12 +502,14 @@ async function renderEditorBar(host) {
         return;
       }
       if (tpl.id) {
-        const latest = await loadTemplates();
-        const found = latest.find(x => x.id === tpl.id);
-        if (found) {
-          found.useCount = (found.useCount || 0) + 1;
-          await saveTemplates(latest);
-        }
+        try {
+          const latest = await loadTemplates();
+          const found = latest.find(x => x.id === tpl.id);
+          if (found) {
+            found.useCount = (found.useCount || 0) + 1;
+            await saveTemplates(latest);
+          }
+        } catch {}
       }
       const refParts = [
         tpl.classification && `分類號 ${tpl.classification}`,
@@ -872,6 +898,10 @@ async function renderEditorBar(host) {
 
 export function syncInlineUI() {
   if (window !== top) return false;
+  if (isExtensionContextInvalidated()) {
+    unmountInlineUI();
+    return false;
+  }
   const isEditor = isEditorPage();
   const mode = isEditor ? 'editor' : 'list';
   const target = findInlineAnchor(isEditor);

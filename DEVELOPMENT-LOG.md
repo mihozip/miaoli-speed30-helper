@@ -1,5 +1,63 @@
 # 開發紀錄
 
+## 規範修訂：開放選配「輔助自動歸檔」（強制風險警訊與人工確認閘門）（2026-12-31）
+
+依專案擁有者指示，修訂專案規定文件，將原先「一律禁止自動執行最終歸檔」調整為「**預設關閉，僅在跳出明確風險警訊並經使用者主動確認本次名單後，方得執行受控自動歸檔**」；其他正式行政行為（簽核、決行、發文、傳送會辦、校網公開公告）及資安底線（不讀 PIN／帳密／Cookie、不外送外部 AI、不使用 `debugger`/`all_urls`）維持不變。
+
+- **風險控管條款（已統一寫入各規範）**：
+  - 預設關閉，不得在未經同意情況下自動送出。
+  - 每次執行前必須跳出明確風險警訊（提醒誤歸檔、難以撤回、影響正式公文狀態之風險，並列出本次筆數、文號、主旨與決行歸檔註記狀態），由使用者主動確認。
+  - 僅限已完成「決行歸檔註記」且欄位完整之一般案件；密件／限閱、併案、缺欄、文號不符、表單欄位未完整帶入或驗證錯誤時，必須跳過或立即中止並交由人工接管。
+  - 執行中須顯示進度並提供「立即中止」按鈕，執行後提供完成／跳過／失敗結果摘要。
+- **已更新文件**：`AGENTS.md`、`REQUIREMENTS.md`、`REQUIREMENTS.md.txt`、`SECURITY.md`、`PRIVACY.md`、`TODO.md`、`docs/ARCHITECTURE.md`、`docs/PENDING-VERIFICATION.md`、`docs/02-reference-project-analysis.md`、`docs/STORE-SUBMISSION-GUIDE.md`。
+- **現況與邊界**：已接續依新規範實作選配「輔助自動歸檔」模組並通過離線單元與 Playwright 模擬測試（`npm test` **22 項全部通過、0 失敗**）；苗栗正式站送歸檔彈窗 DOM 與實機撤銷機制仍列 `[!]` 待實機驗證，尚未重包新 ZIP 或發佈 Release。
+  - **設定開關（預設關閉）**：`shared/storage.js`（`autoArchiveEnabled: false`）、`content/settings-modal.js`（`#mAutoArchiveDetails` 預設收合）、`options/index.html`、`options/options.js`（`#autoArchiveDetails` 預設收合）。
+  - **風險名單分流與安全執行核心**：`adapters/miaoli-speed30/archive.js`（`partitionAutoArchiveCandidates()`、`buildAutoArchiveRiskLines()`、`normalizeAutoArchiveItem()`）、`adapters/miaoli-speed30/selectors.js`（`SELECTORS.archiveDialog` 候選選擇器，不含任何 test-only selector）、`adapters/miaoli-speed30/workflow.js`（`executeAutoArchiveOne()`：未通過確認直接拒絕；密件／併案／缺欄／未註記跳過；文號不符、必填欄位未帶入、驗證錯誤、遮罩逾時或收到中止立即停在原站視窗交由人工接管；不擅自猜測填寫未驗證的 Kendo 下拉值）。
+  - **縱深防禦訊息通道**：`background/service-worker.js`（`EXECUTE_AUTO_ARCHIVE_ITEM`／`ABORT_AUTO_ARCHIVE` 嚴限 `archive/` 擴充功能內頁來源 `isArchivePageSender()`，並二次檢核 `settings.autoArchiveEnabled === true`、`riskConfirmed === true`、非密件、非併案、已完成註記）、`content/runtime.js`（即時重讀 live grid 二次核對文號與屬性，送出後核對是否自清單移出 `verifiedRemoved`，支援 `SPEED30_ABORT_AUTO_ARCHIVE`）。
+  - **風險警訊確認視窗與批次 UI**：`archive/index.html`、`archive/archive.js`（純 DOM `textContent` 建構防 XSS；`#riskModal` 列出風險警訊、合格／跳過清單與強制同意核取方塊，未勾選不可送出且每次結束自動歸零，支援 `Esc` 取消、執行中進度條與「立即中止」及完整執行摘要）。
+- **重要修正（區分「決行歸檔註記」與「送歸檔」）**：依使用者指正，原先將 `a[data-speed-id="DecisionArchiveNotes"]` 及 `form#NoteDecisionAndSendArchiveInfo`（「決行歸檔註記」前置步驟）誤當成「送歸檔」，已於 `selectors.js`、`workflow.js`、`archive.js` 與 `archive/archive.js` 全面拆離並加入 `DECISION_NOTE_ACTION_RE` 硬性排除；`findArchiveAction()`／`findToolbarArchiveAction()`／`executeAutoArchiveOne()` 現僅鎖定真正的「送歸檔」候選按鈕與表單（`SendToArchive`／`傳送歸檔`／`送至歸檔`），並以測試斷言 `__wrongNoteClicked === false`。苗栗正式站實際「送歸檔」按鈕與確認視窗 DOM 仍待實機提供去識別化結構 `[!]`。
+
+## v1.3.2 補充修正：擴充功能重載失效（Extension context invalidated）全面防護（2026-12-31）
+
+針對 Chrome 錯誤回報 `shared/storage.js:68`（`Uncaught (in promise) Error: Extension context invalidated.`）：
+
+- **原因分析**：
+  - 在 Chrome MV3 中，擴充功能重新載入或更新時，已開啟的舊 SPEED30／校網分頁內殘留舊版內容腳本，後續呼叫 `chrome.storage.*` 或 `chrome.runtime.*` 即拋出 `Extension context invalidated.`。
+  - 在 `v1.0.11`（`2abe80f`）中 `shared/storage.js:68` 正是 `getSettings()` 內的 `chrome.storage.local.get(SETTINGS_KEY)`；Chrome 錯誤檢視器保留舊堆疊行號並讀取磁碟上最新檔案，因此目前 `v1.3.2` 畫面會對準 `getSchoolWebDraft()` 第 68 行。此外，現行 `v1.3.2` 之 `shared/storage.js` 亦尚未封裝失效防護。
+- **修正內容**：
+  - `speed30-helper/shared/storage.js`：統一匯出 `isContextInvalidatedError()` 與 `isExtensionContextInvalidated()`，並封裝 `safeStorageGet()`／`safeStorageSet()`／`safeStorageRemove()`。讀取類與 `setDetectedThemeHex()`／過期草稿清理遇到失效時安全回傳預設值（不產生未捕捉 Promise 拒絕）；`setSettings()`、`setTemplates()` 等使用者手動儲存函式則維持拋出失效錯誤，避免介面假報「儲存成功」；非失效之真實錯誤照常拋出。
+  - `speed30-helper/content/runtime.js`：改共用上述判定函式，新增 `safeSendMessage()`（捕捉同步與非同步失效）與完整 `teardown()`（清除 `timer`、停止 `MutationObserver`、移除 `navigation`／`popstate`／`hashchange` 監聽並卸載 UI）。
+  - `speed30-helper/content/inline-ui.js`、`speed30-helper/content/settings-modal.js`：改共用失效判定函式；`inline-ui.js` 於失效時停止掛載並以 `try/catch` 保護範本 `useCount` 更新；`settings-modal.js` 保護 `ensureFrame()` 的 `chrome.runtime.getURL()` 呼叫。
+  - `speed30-helper/modules/theme/detect.js`：以 `try/catch` 保護 `chrome.storage.onChanged.addListener()` 註冊。
+- **測試結果**：新增 `storage.js` 失效防護單元測試（涵蓋同步／非同步失效、過期草稿清理、假成功防護及真實錯誤透傳），`npm test` **21 項全部通過、0 失敗**。尚未重包 `v1.3.3` ZIP 與發佈 Release；正式站分頁重載實測待確認。
+
+### 同步補強：圖示型密件／類別／速別／併案辨識與首頁登入偵測（2026-12-31）
+
+依使用者提供之苗栗 SPEED30 首頁結構（僅取通用 CSS 類別與元件 ID，**未寫入任何真實帳號、姓名、學校代碼、Token 或雜湊網址**）：
+
+- **資安邊界維持**：依 `AGENTS.md`／`REQUIREMENTS.md`，仍**不實作自動執行最終歸檔**，正式送歸檔維持人工確認。
+- **已修正**：
+  - `speed30-helper/adapters/miaoli-speed30/grid.js`：支援純圖示欄辨識（`.gi-permission-secret` 密件、`.gi-doc-*` 公文類別、`.gi-urgency-*` 速別、`.gi-combine` 併案），避免正式站無文字圖示造成密件漏標或公文類別缺漏。
+  - `speed30-helper/adapters/miaoli-speed30/archive.js` 與 `speed30-helper/archive/archive.js`：`checkArchive()` 新增 `warnings`（密件／限閱、併案公文提醒）並顯示／複製於人工核對頁。
+  - `speed30-helper/adapters/miaoli-speed30/selectors.js`：`SELECTORS.auth` 補上 `#HomeIndex`、`#WaitForSendToArchiveDetail`、`#ToDoCaseHandling`，讓進入首頁即正確記錄登入檢查時間（不注入多餘工具條）。
+- **待補結構**：尚未取得「待歸檔清單頁（`WaitForSendToArchiveDetails`）」與「送歸檔確認彈窗」之去識別化 HTML，取得後可規劃半自動預檢與高亮停在最終確認鍵前之輔助流程。
+- **測試結果**：`npm test` **21 項全部通過、0 失敗**。
+
+### 同步補強：決行歸檔註記辨識與「開啟下一筆安全待歸檔」流程（2026-12-31）
+
+依使用者說明「待辦區的公文只要決行歸檔註記完成之後都可以送歸檔」，並嚴格遵守 `AGENTS.md`／`REQUIREMENTS.md` **不自動執行最終歸檔**規範：
+
+- `speed30-helper/adapters/miaoli-speed30/workflow.js`：新增 `hasDecisionArchiveNote()`（支援 `決`、`決存`、`存查`、`決行`、`已決行`、`待歸檔`、`送歸檔`、`註記完成` 及日期格式，並排除 `未決`／`退回`／`-`），與 `findArchiveAction()`／`openArchiveDialog()`（候選 `a[data-speed-id="DecisionArchiveNotes"]` 等開啟入口，且以正規表達式硬性排除 `確定`／`送出`／`儲存`／`Save`／`Submit`／`Confirm` 等最終確認按鈕）。
+- `speed30-helper/adapters/miaoli-speed30/grid.js` 與 `archive.js`：新增 `archiveReady` 與 `hasArchiveLink` 判斷（不保存網址或 Token）。
+- `speed30-helper/content/runtime.js`、`background/service-worker.js`：支援 `preferArchive: true` 優先開啟歸檔註記／送歸檔視窗（未偵測到時安全退回開啟公文畫面），並回傳 `action: 'archive-dialog' | 'document'`。
+- `speed30-helper/archive/index.html`、`archive/archive.js`：新增「開啟下一筆安全待歸檔」按鈕，自動跳過缺欄、密件與併案案件，開啟後即停在原站視窗等待人工點擊最終確認鍵。
+- **後續強化（同日）**：
+  - `workflow.js`：擴充 `hasDecisionArchiveNote()` 完成態樣（`存`、`決行存查`、`決行歸檔`、`已存查`、`已註記`、`歸檔註記完成`、`決行歸檔註記完成`、`可送歸檔` 與 `(線)`/`(紙)` 註記等），新增 `isDecisionPending()`、`isArchiveStatusText()` 與統一判定 `isArchivableDoc()`，嚴格排除 `未決`、`尚未註記`、`未完成`、`免歸檔`、`不歸檔`、`待歸檔註記`、`待決行`、`陳核中`、`退回` 等未完成／否定語意；只要決行歸檔註記完成，待辦區公文不論原狀態（如 `辦理中`／`待辦`）一律歸類為可送歸檔。
+  - `workflow.js`、`runtime.js`：新增 `findToolbarArchiveAction()`、`selectSingleGridRow()` 與 `openArchiveDialogAsync()`，除了列內連結外亦支援清單上方工具列 `a[data-speed-id="DecisionArchiveNotes"]`（自動單選該列、等待解除 `k-state-disabled`/`disabled` 後**僅點擊開啟視窗**，絕不觸發彈窗內表單填入或任何確定／送出／儲存按鈕）；`runtime.js` 非同步 `onMessage` 分支補上 `return true;`。
+  - `grid.js`、`inline-ui.js`、`popup/popup.js`：純圖示 `決` 欄支援讀取 `title`/`aria-label`/`data-original-title` 並排除單純按鈕名稱（如「決行歸檔註記」）；待辦區清單列新增低干擾「可送歸檔」徽章（`.speed30-archive-badge`，且 `cellOwnText()` 過濾徽章不污染讀取）；工具條與 Popup 統計及清單副標同步顯示可送歸檔狀態。
+  - `adapters/miaoli-speed30/archive.js`、`archive/index.html`、`archive/archive.js`：`checkArchive()` 新增檢查未確認決行歸檔註記風險；核對頁改用 `isArchivableDoc()` 篩選並區分「決行註記完成・可送歸檔／請留意風險／待確認決行註記」，「開啟下一筆安全待歸檔」支援優先從勾選項目挑選且避免重複開啟已開未核對案件，新增「重新讀取清單」按鈕與剪貼簿複製回饋。
+- **測試結果**：`npm test` **21 項全部通過、0 失敗**（含驗證 `辦理中 + 決行歸檔註記完成` 納入可送歸檔、純圖示按鈕提示不誤判、工具列單選解除 `k-state-disabled` 開啟視窗且不觸發 `#mockFinalArchiveSave`）；苗栗正式站 `DecisionArchiveNotes` 實際屬性仍列 **[!] 待實機驗證**。
+
 ## v1.3.2 動態跟隨公文系統主題顏色與自選色票（2026-12-31）
 
 依使用者回饋「在個人設定更換主題顏色時，小助手原本的視窗仍維持藍色不協調」，全面導入動態主題 CSS 變數：

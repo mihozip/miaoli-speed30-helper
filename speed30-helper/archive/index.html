@@ -1,1 +1,87 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>歸檔前人工核對</title><link rel="stylesheet" href="../assets/app.css"></head><body><header><h1>歸檔前人工核對</h1><small>本頁只整理清單，不執行正式歸檔或簽章。</small></header><main><section class="card"><h2>待歸檔清單</h2><p class="notice">請在原公文系統逐筆核對主旨、文號、分類號、案次號及核定狀態。缺少欄位的案件會標示待補查。</p><div class="toolbar"><button id="selectAll">全選</button><button id="clear" class="secondary">清除勾選</button><button id="stop" class="secondary">異常中止</button><button id="copy" class="secondary">複製核對摘要</button></div><div id="list"></div><p id="summary" role="status"></p></section></main><script type="module" src="./archive.js"></script></body></html>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>歸檔前人工核對</title>
+  <link rel="stylesheet" href="../assets/app.css">
+  <style>
+    button.danger{background:#b42318;color:#fff;border:0}
+    button.danger:hover{background:#912018}
+    button.danger:disabled{background:#d9a6a2;color:#fff;cursor:not-allowed}
+    .risk-notice{background:#fef3f2;border:1px solid #f04438;border-radius:10px;padding:12px;color:#7a271a;font-size:13px;line-height:1.55;margin:10px 0}
+    .risk-notice ul{margin:6px 0 0 18px;padding:0}
+    .progress-bar{background:#fff8eb;border:1px solid #e5a93c;border-radius:10px;padding:10px 12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .progress-bar[hidden],.risk-modal[hidden],.result-box[hidden]{display:none}
+    .risk-modal{position:fixed;inset:0;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
+    .risk-dialog{background:#fff;border:2px solid #d92d20;border-radius:12px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.3);color:#17334a}
+    .risk-dialog h3{margin:0 0 8px;color:#b42318;font-size:18px}
+    .risk-list{max-height:160px;overflow:auto;border:1px solid #e3eaed;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12.5px;background:#f8fafc}
+    .risk-list div{padding:3px 0;border-bottom:1px dashed #e3eaed}
+    .risk-list div:last-child{border-bottom:0}
+    .risk-confirm{display:flex;gap:8px;align-items:flex-start;margin:12px 0;padding:10px;background:#fff4ed;border:1px solid #f7b27a;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer}
+    .risk-confirm input{width:auto;margin:3px 0 0;flex-shrink:0}
+    .result-box{background:#f8fafc;border:1px solid var(--s30-border);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px;line-height:1.5}
+    .result-box ul{margin:6px 0 0 18px;padding:0}
+    @media(prefers-color-scheme:dark){
+      .risk-dialog{background:#1c252f;color:#eef4f8;border-color:#f04438}
+      .risk-notice{background:#341b1a;color:#ffd5d2;border-color:#d92d20}
+      .risk-list,.result-box{background:#131b24;border-color:#354d66;color:#eef4f8}
+      .risk-confirm{background:#2d2015;border-color:#c67d39;color:#ffedd5}
+      .progress-bar{background:#2c2413;border-color:#b58124;color:#fef3c7}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>歸檔前人工核對</h1>
+    <small>待辦區只要決行歸檔註記完成即可送歸檔。預設為人工確認模式；選配「輔助自動歸檔」預設關閉，每次執行前須通過風險警訊確認。</small>
+  </header>
+  <main>
+    <section class="card">
+      <h2>待歸檔清單</h2>
+      <p class="notice">待辦區完成決行歸檔註記的公文會列於下方（不論原辦理狀態）。「開啟下一筆安全待歸檔」維持人工點擊原站確認鍵；若於個人設定主動啟用「輔助自動歸檔」，每次執行前皆會跳出風險警訊並須逐次確認本次名單。</p>
+      <div class="toolbar">
+        <button id="openNext">開啟下一筆安全待歸檔</button>
+        <button id="autoArchiveBtn" class="danger">輔助自動歸檔（需風險確認）</button>
+        <button id="refresh" class="secondary">重新讀取清單</button>
+        <button id="selectAll" class="secondary">全選</button>
+        <button id="clear" class="secondary">清除勾選</button>
+        <button id="stop" class="secondary">異常中止</button>
+        <button id="copy" class="secondary">複製核對摘要</button>
+      </div>
+      <p id="autoArchiveHint" class="muted"></p>
+      <div id="batchProgress" class="progress-bar" hidden role="status">
+        <span id="batchProgressText" style="flex:1;min-width:200px"></span>
+        <button id="abortBatch" type="button" class="danger">立即中止</button>
+      </div>
+      <div id="batchResult" class="result-box" hidden role="status"></div>
+      <div id="list"></div>
+      <p id="summary" role="status"></p>
+    </section>
+  </main>
+
+  <div id="riskModal" class="risk-modal" hidden role="dialog" aria-modal="true" aria-labelledby="riskTitle">
+    <div class="risk-dialog">
+      <h3 id="riskTitle">⚠️ 自動歸檔高風險操作確認</h3>
+      <div class="risk-notice">
+        <strong>執行前請務必詳閱以下風險警訊：</strong>
+        <ul id="riskLines"></ul>
+      </div>
+      <strong id="riskEligibleTitle">本次將自動送歸檔之合格案件</strong>
+      <div id="riskEligibleList" class="risk-list"></div>
+      <strong id="riskSkippedTitle">本次將自動跳過（交由人工接管）之案件</strong>
+      <div id="riskSkippedList" class="risk-list"></div>
+      <label class="risk-confirm">
+        <input id="riskAck" type="checkbox">
+        <span>我已閱讀並了解上述自動歸檔風險（包含誤歸檔、難以撤回、變更正式公文狀態等風險），並確認本次名單可送出歸檔。</span>
+      </label>
+      <div class="toolbar">
+        <button id="riskConfirmGo" type="button" class="danger" disabled>確認開始自動歸檔</button>
+        <button id="riskCancel" type="button" class="secondary">取消（不執行）</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./archive.js"></script>
+</body>
+</html>

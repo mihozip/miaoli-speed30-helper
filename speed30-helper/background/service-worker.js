@@ -9,6 +9,7 @@ import {createProvider, LocalProvider} from '../modules/ai/provider.js';
 import {BASE, SCHOOLWEB_BASE} from '../shared/constants.js';
 import {SCHOOLWEB_PERMISSION_PATTERN, SCHOOLWEB_NEWS_URL, safeHttpUrl} from '../modules/announcement/schoolweb.js';
 import {checkLatestRelease, compareVersions, isAllowedReleaseUrl, RELEASES_PAGE_URL, UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
+import {normalizeAutoArchiveItem} from '../adapters/miaoli-speed30/archive.js';
 
 const SCHOOLWEB_SCRIPT_ID = 'miaoli-schoolweb-news';
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -176,6 +177,10 @@ function sanitizePendingOpinion(raw) {
 function isAllowedAiSender(sender) {
   const url = String(sender.tab?.url || sender.url || '');
   return url.startsWith(`${BASE}/SPEED30/`) || url.startsWith(chrome.runtime.getURL(''));
+}
+
+function isArchivePageSender(sender) {
+  return String(sender.url || '').startsWith(chrome.runtime.getURL('archive/'));
 }
 
 function isSchoolWebSender(sender) {
@@ -423,13 +428,48 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         await chrome.tabs.create({ url: chrome.runtime.getURL(msg.page) });
         return { ok: true };
       }
+      case 'ABORT_AUTO_ARCHIVE': {
+        if (!isArchivePageSender(sender)) throw Error('來源不符');
+        const tabs = await chrome.tabs.query({ url: `${BASE}/SPEED30/*` });
+        for (const tab of tabs) {
+          try { await chrome.tabs.sendMessage(tab.id, { type: 'SPEED30_ABORT_AUTO_ARCHIVE' }, { frameId: 0 }); } catch {}
+        }
+        return { ok: true };
+      }
+      case 'EXECUTE_AUTO_ARCHIVE_ITEM': {
+        if (!isArchivePageSender(sender)) throw Error('來源不符');
+        const settings = await getSettings();
+        if (!settings.autoArchiveEnabled) {
+          return { ok: false, status: 'aborted', reason: '「輔助自動歸檔」尚未在個人設定中啟用（預設關閉）。' };
+        }
+        if (msg.riskConfirmed !== true) {
+          return { ok: false, status: 'aborted', reason: '尚未通過風險警訊確認，拒絕執行自動歸檔。' };
+        }
+        const item = normalizeAutoArchiveItem(msg.item);
+        if (!item) return { ok: false, status: 'skipped', reason: '公文識別資訊不完整。' };
+        if (item.restricted) return { ok: false, status: 'skipped', reason: '密件／限閱公文禁止自動歸檔。' };
+        if (item.merged) return { ok: false, status: 'skipped', reason: '併案公文禁止自動歸檔。' };
+        if (!item.archiveReady) return { ok: false, status: 'skipped', reason: '尚未確認完成決行歸檔註記。' };
+        const tabs = (await chrome.tabs.query({ url: `${BASE}/SPEED30/*` })).sort((a, b) => Number(b.active) - Number(a.active));
+        for (const tab of tabs) {
+          try {
+            const r = await chrome.tabs.sendMessage(tab.id, {
+              type: 'SPEED30_EXECUTE_AUTO_ARCHIVE',
+              item,
+              riskConfirmed: true
+            }, { frameId: 0 });
+            if (r) return r;
+          } catch {}
+        }
+        return { ok: false, status: 'aborted', reason: '找不到目前開啟之公文待辦頁面；已中止作業。' };
+      }
       case 'OPEN_ARCHIVE_ITEM': {
         const id = String(msg.id || '');
         if (!id || id.length > 100) throw Error('公文識別碼不正確');
         const tabs = await chrome.tabs.query({ url: `${BASE}/SPEED30/*` });
         for (const tab of tabs) {
           try {
-            const r = await chrome.tabs.sendMessage(tab.id, { type: 'SPEED30_OPEN_VISIBLE_ITEM', id });
+            const r = await chrome.tabs.sendMessage(tab.id, { type: 'SPEED30_OPEN_VISIBLE_ITEM', id, preferArchive: !!msg.preferArchive });
             if (r?.ok) {
               await chrome.tabs.update(tab.id, { active: true });
               return r;

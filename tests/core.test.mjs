@@ -21,10 +21,18 @@ import {
 } from '../speed30-helper/modules/theme/detect.js';
 import {assertLocalEndpoint, redactWithReport, resolveAiMode, extractDraftOptions, buildPromptPayload, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
 import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
-import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
+import {classifyStatus, hasDecisionArchiveNote, isDecisionPending, isArchiveStatusText, isArchivableDoc, findArchiveAction, executeAutoArchiveOne} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
+import {checkArchive, partitionAutoArchiveCandidates, buildAutoArchiveRiskLines, normalizeAutoArchiveItem} from '../speed30-helper/adapters/miaoli-speed30/archive.js';
 import {sanitizeToken, sanitizePath} from '../speed30-helper/adapters/miaoli-speed30/diagnostics.js';
 import {looksLikeLogin, parseCount} from '../speed30-helper/background/probe.js';
 import {makeICS, googleCalendarUrl} from '../speed30-helper/modules/calendar/ics.js';
+import {
+  DEFAULT_SETTINGS, isExtensionContextInvalidated,
+  getSettings, setSettings, getTemplates, setTemplates,
+  getSchoolWebDraft, setSchoolWebDraft, getPendingOpinionDraft,
+  consumeConverterDraft, getDocuments, getUpdateState,
+  getLocalAiToken, getDetectedThemeHex, setDetectedThemeHex, todayStatus
+} from '../speed30-helper/shared/storage.js';
 import {notifyIfMissed} from '../speed30-helper/background/scheduler.js';
 
 function makeStoredZip(files) {
@@ -323,15 +331,95 @@ test('登入失效及數量解析', () => {
   assert.equal(parseCount('<b>3</b>', 'text/html'), 3);
 });
 
-test('狀態分類含 SPEED30 DecisionDate 與去識別化遮罩', () => {
-  assert.equal(classifyStatus('', '決'), 'archive');
-  assert.equal(classifyStatus('', '決存'), 'archive');
+test('狀態分類含 SPEED30 DecisionDate、決行歸檔註記與安全開啟篩選', () => {
+  for (const done of ['決', '決存', '存', '存查', '決行', '已決行', '決行存查', '決行歸檔', '註記完成', '已註記', '歸檔註記完成', '決行歸檔註記完成', '決存(線)', '決(紙)', '115/12/30', '1151230']) {
+    assert.equal(hasDecisionArchiveNote(done), true, `expected done: ${done}`);
+    assert.equal(classifyStatus('辦理中', done), 'archive', `expected archive for status=辦理中 decision=${done}`);
+  }
+  for (const pending of ['', '-', '—', '無', '未決', '尚未註記', '未註記', '未完成', '無註記', '免歸檔', '不歸檔', '退回', '撤回', '待決行 115/12/30', '陳核中']) {
+    assert.equal(hasDecisionArchiveNote(pending), false, `expected not done: ${pending}`);
+  }
+  assert.equal(isDecisionPending('尚未註記'), true);
+  assert.equal(isDecisionPending('免歸檔'), true);
+  assert.equal(isDecisionPending('註記完成'), false);
+  assert.equal(isArchiveStatusText('待歸檔'), true);
+  assert.equal(isArchiveStatusText('送歸檔'), true);
+  assert.equal(isArchiveStatusText('決行存查'), true);
+  assert.equal(isArchiveStatusText('待歸檔註記'), false);
+  assert.equal(isArchiveStatusText('尚未送歸檔'), false);
+  assert.equal(isArchiveStatusText('免歸檔'), false);
+  assert.equal(isArchiveStatusText('不歸檔'), false);
+  assert.equal(classifyStatus('待決行', ''), 'approval');
+  assert.equal(classifyStatus('待歸檔', '尚未註記'), null);
+  assert.equal(isArchivableDoc({ status: '辦理中', decision: '決行歸檔註記完成', archiveReady: true }), true);
+  assert.equal(isArchivableDoc({ status: '待歸檔', decision: '尚未註記', archiveReady: false }), false);
+  assert.equal(isArchivableDoc({ status: '待歸檔', decision: null, archiveReady: true }), true);
   assert.equal(classifyStatus('受會辦理'), 'countersign');
   assert.equal(classifyStatus('陳核中'), 'approval');
   assert.equal(classifyStatus('辦理中'), 'todo');
   assert.equal(classifyStatus('未知狀態'), null);
   assert.equal(sanitizeToken('doc_1150037095_item'), 'doc_#_item');
   assert.equal(sanitizePath('/SPEED30/SUPERDESK/SUPERDESK/Editor?docId=1150037095'), '/SPEED30/SUPERDESK/SUPERDESK/Editor');
+  assert.equal(checkArchive({ subject: '虛構公文', number: '1150001234', category: '收文' }).ready, true);
+  assert.equal(checkArchive({ subject: '虛構已註記公文', number: '1150001236', category: '收文', decision: '決行歸檔註記完成', archiveReady: true }).ready, true);
+  const unconfirmedArchive = checkArchive({ subject: '虛構未註記公文', number: '1150001237', category: '收文', decision: '尚未註記', archiveReady: false });
+  assert.equal(unconfirmedArchive.ready, false);
+  assert(unconfirmedArchive.warnings.some(w => w.includes('決行歸檔註記')));
+  const warnArchive = checkArchive({ subject: '虛構併案密件', number: '1150001235', category: '收文', restricted: true, merged: true });
+  assert.equal(warnArchive.ready, false);
+  assert.equal(warnArchive.warnings.length, 2);
+  // 驗證 findArchiveAction 絕不選取「決行歸檔註記」前置按鈕或最終確認送出按鈕，僅選取真正的「送歸檔」入口
+  const fakeSaveBtn = { textContent: '確定送歸檔', getAttribute: () => 'SaveArchive' };
+  const fakeNoteBtn = { id: '', textContent: '決行歸檔註記', getAttribute: k => (k === 'data-speed-id' ? 'DecisionArchiveNotes' : '') };
+  const fakeSendLink = { id: '', textContent: '送歸檔', getAttribute: k => (k === 'data-speed-id' ? 'SendToArchive' : '') };
+  const fakeRow = {
+    querySelector: () => null,
+    querySelectorAll: () => [fakeSaveBtn, fakeNoteBtn]
+  };
+  assert.equal(findArchiveAction(fakeRow), null);
+  const noteOnlyRow = {
+    querySelector: sel => sel.includes('SendToArchive') ? null : fakeNoteBtn,
+    querySelectorAll: () => [fakeNoteBtn]
+  };
+  assert.equal(findArchiveAction(noteOnlyRow), null);
+  const sendRow = {
+    querySelector: sel => sel.includes('SendToArchive') ? fakeSendLink : null,
+    querySelectorAll: () => [fakeNoteBtn, fakeSendLink]
+  };
+  assert.equal(findArchiveAction(sendRow), fakeSendLink);
+});
+
+test('選配自動歸檔：預設關閉、風險名單分流與未確認拒絕執行', async () => {
+  assert.equal(DEFAULT_SETTINGS.autoArchiveEnabled, false);
+  const { eligible, skipped } = partitionAutoArchiveCandidates([
+    { id: '1', number: '1150000001', subject: '合格案件', category: '函', archiveReady: true, hasArchiveLink: true, check: { ready: true, missing: [], warnings: [] } },
+    { id: '2', number: '1150000002', subject: '密件', category: '函', archiveReady: true, hasArchiveLink: true, restricted: true, check: { ready: false, missing: [], warnings: ['密件／限閱，請特別人工確認'] } },
+    { id: '3', number: '1150000003', subject: '併案', category: '函', archiveReady: true, hasArchiveLink: true, merged: true, check: { ready: false, missing: [], warnings: ['併案公文，請確認主併案與附件齊全'] } },
+    { id: '4', number: '1150000004', subject: '缺類別', category: '', archiveReady: true, hasArchiveLink: true, check: { ready: false, missing: ['公文類別'], warnings: [] } },
+    { id: '5', number: '1150000005', subject: '未註記', category: '函', archiveReady: false, hasArchiveLink: true, check: { ready: false, missing: [], warnings: ['尚未確認完成決行歸檔註記，請先於原站確認'] } },
+    { id: '6', number: '1150000006', subject: '無入口', category: '函', archiveReady: true, hasArchiveLink: false, check: { ready: true, missing: [], warnings: [] } }
+  ]);
+  assert.deepEqual(eligible.map(x => x.id), ['1']);
+  assert.equal(skipped.length, 5);
+  const warningText = buildAutoArchiveRiskLines(eligible, skipped).join('\n');
+  assert.match(warningText, /誤歸檔/);
+  assert.match(warningText, /難以撤回/);
+  assert.match(warningText, /尚未實機驗證/);
+  assert.equal(normalizeAutoArchiveItem({ id: '1', number: '1150000001', subject: '合格', category: '函', restricted: false, merged: false, archiveReady: true }).number, '1150000001');
+
+  let clicked = false;
+  const dummyEntry = { row: { querySelector: () => ({ click: () => { clicked = true; } }), querySelectorAll: () => [] }, lockedRow: null };
+  const unconfirmed = await executeAutoArchiveOne(dummyEntry, null, { id: '1', number: '1150000001', subject: '合格', category: '函', archiveReady: true }, { riskConfirmed: false });
+  assert.equal(unconfirmed.status, 'aborted');
+  assert.equal(clicked, false);
+
+  const secretSkip = await executeAutoArchiveOne(dummyEntry, null, { id: '2', number: '1150000002', subject: '密件', category: '函', archiveReady: true, restricted: true }, { riskConfirmed: true });
+  assert.equal(secretSkip.status, 'skipped');
+  assert.equal(clicked, false);
+
+  const abortedEarly = await executeAutoArchiveOne(dummyEntry, null, { id: '1', number: '1150000001', subject: '合格', category: '函', archiveReady: true }, { riskConfirmed: true, shouldAbort: () => true });
+  assert.equal(abortedEarly.status, 'aborted');
+  assert.equal(clicked, false);
 });
 
 test('既有內容保護、取消及不自動送出', () => {
@@ -371,6 +459,81 @@ test('舊版漏檢提醒：工作日、時段與不重複', async () => {
   assert.equal(await notifyIfMissed('morning', day), false);
   assert.equal(notices.length, 1);
   assert.equal(await notifyIfMissed('morning', new Date(2026, 11, 27, 12, 0)), false);
+});
+
+test('storage.js：擴充功能重載失效（Extension context invalidated）防護', async () => {
+  const prevChrome = globalThis.chrome;
+  try {
+    // 1. chrome.runtime.getURL('') 拋出 invalidated：讀取安全回傳預設值，使用者儲存維持拋錯避免假成功
+    globalThis.chrome = {
+      runtime: {
+        id: undefined,
+        getURL: () => { throw new Error('Extension context invalidated.'); },
+        getManifest: () => ({ version: '1.3.2' })
+      },
+      storage: {
+        local: {
+          get: async () => { throw new Error('Extension context invalidated.'); },
+          set: async () => { throw new Error('Extension context invalidated.'); },
+          remove: async () => { throw new Error('Extension context invalidated.'); }
+        },
+        session: {
+          get: async () => { throw new Error('Extension context invalidated.'); },
+          set: async () => { throw new Error('Extension context invalidated.'); },
+          remove: async () => { throw new Error('Extension context invalidated.'); }
+        }
+      }
+    };
+    assert.equal(isExtensionContextInvalidated(), true);
+    assert.equal(await getSchoolWebDraft(), null);
+    assert.equal(await getPendingOpinionDraft(), null);
+    assert.equal(await consumeConverterDraft(), null);
+    assert.deepEqual(await getDocuments(), { at: null, items: [] });
+    assert.deepEqual(await getSettings(), DEFAULT_SETTINGS);
+    assert.equal(await getTemplates(), undefined);
+    assert.equal(await getLocalAiToken(), '');
+    assert.equal(await getDetectedThemeHex(), '');
+    assert.equal(await setDetectedThemeHex('#2a6f4e'), false);
+    assert.equal((await getUpdateState()).latestVersion, '');
+    assert.deepEqual((await todayStatus(new Date(2026, 11, 31))).events, []);
+    await assert.rejects(() => setSettings({ role: '校長' }), /Extension context invalidated/);
+    await assert.rejects(() => setTemplates([]), /Extension context invalidated/);
+
+    // 2. runtime 仍看似正常但 storage 同步／非同步拋出 invalidated（含過期草稿清理）
+    const sessionData = { speed30SchoolWebDraft: { at: 1, title: '已過期草稿' } };
+    globalThis.chrome = {
+      runtime: {
+        id: 'mock-id',
+        getURL: () => 'chrome-extension://mock-id/',
+        getManifest: () => ({ version: '1.3.2' })
+      },
+      storage: {
+        local: {
+          get: () => { throw new Error('Extension context invalidated.'); },
+          set: async () => {},
+          remove: async () => {}
+        },
+        session: {
+          get: async () => sessionData,
+          set: async v => Object.assign(sessionData, v),
+          remove: async () => { throw new Error('Extension context invalidated.'); }
+        }
+      }
+    };
+    assert.equal(isExtensionContextInvalidated(), false);
+    assert.equal(await getSchoolWebDraft(), null);
+    assert.deepEqual(await getSettings(), DEFAULT_SETTINGS);
+
+    // 3. 正常寫入與讀取不影響既有行為
+    await setSchoolWebDraft({ title: '虛構校網公告' });
+    assert.equal((await getSchoolWebDraft()).title, '虛構校網公告');
+
+    // 4. 非 invalidated 的真實錯誤不得被吞掉
+    globalThis.chrome.storage.session.get = async () => { throw new Error('QUOTA_BYTES exceeded'); };
+    await assert.rejects(() => getSchoolWebDraft(), /QUOTA_BYTES exceeded/);
+  } finally {
+    globalThis.chrome = prevChrome;
+  }
 });
 
 test('本機 AI Provider：拒絕外部雲端端點、強制去識別化與本機模擬 API 呼叫', async () => {

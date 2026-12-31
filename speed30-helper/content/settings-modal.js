@@ -4,20 +4,13 @@ import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
 import {THEME_PRESETS, detectHostThemeColor, resolveThemePalette, applyPaletteVars} from '../modules/theme/detect.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {isEditorPage, pageState} from './page-detector.js';
-import {getSettings, setSettings, getDetectedThemeHex, setDetectedThemeHex} from '../shared/storage.js';
+import {getSettings, setSettings, getDetectedThemeHex, setDetectedThemeHex, isContextInvalidatedError, isExtensionContextInvalidated} from '../shared/storage.js';
 
 const MODAL_ID = 'speed30-settings-modal';
 const RELOAD_HINT = '擴充功能剛剛更新或重新載入，請先按 F5 重新整理此公文分頁後再操作。';
 
 function isContextInvalidated(err) {
-  if (/Extension context invalidated/i.test(String(err?.message || err || ''))) return true;
-  if (!globalThis.chrome?.runtime) return false;
-  try {
-    if (typeof chrome.runtime.getURL === 'function') chrome.runtime.getURL('');
-    return typeof chrome.runtime.getManifest === 'function' && !chrome.runtime.id;
-  } catch {
-    return true;
-  }
+  return err ? isContextInvalidatedError(err) : isExtensionContextInvalidated();
 }
 
 function formatError(err, prefix = '') {
@@ -186,6 +179,18 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
             <p class="status" id="mUpdateStatus" role="status">下載桌面更新小助手並點兩下執行，可自動更新並於桌面建立苗栗石虎圖示捷徑。</p>
           </div>
 
+          <details class="advanced" id="mAutoArchiveDetails">
+            <summary>進階選配：輔助自動歸檔（預設關閉，高風險操作）</summary>
+            <div class="adv-body">
+              <p class="notice">⚠️ 自動歸檔會直接點擊原站歸檔視窗之最終送出／確認按鈕，實際變更正式公文狀態，誤歸檔可能難以撤回。即使啟用本選項，<strong>每次執行前仍會跳出明確風險警訊與名單，須由您勾選同意並確認後才會執行</strong>；密件／限閱、併案、缺欄、文號不符或欄位未帶入一律跳過或立即中止交由人工接管。正式站送歸檔彈窗結構尚未實機驗證 [!]。</p>
+              <label class="check-row"><input id="mAutoArchiveEnabled" type="checkbox"> 啟用「輔助自動歸檔」入口（預設關閉，每次執行前仍須風險確認）</label>
+              <div class="toolbar">
+                <button type="button" class="primary" id="mSaveAutoArchive">儲存自動歸檔設定</button>
+              </div>
+              <p class="status" id="mAutoArchiveStatus" role="status"></p>
+            </div>
+          </details>
+
           <details class="advanced" id="mAiDetails">
             <summary>進階選配：本機 AI 模型擴充（預設關閉，有需要再展開）</summary>
             <div class="adv-body">
@@ -275,7 +280,14 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   const ensureFrame = name => {
     const frame = $(name === 'converter' ? 'converterFrame' : 'archiveFrame');
     if (frame && !frame.src) {
-      frame.src = chrome.runtime.getURL(name === 'converter' ? 'converter/index.html' : 'archive/index.html');
+      try {
+        frame.src = chrome.runtime.getURL(name === 'converter' ? 'converter/index.html' : 'archive/index.html');
+      } catch (e) {
+        if (isContextInvalidated(e)) {
+          $('mAiStatus').textContent = RELOAD_HINT;
+          $('mReloadPage').hidden = false;
+        }
+      }
     }
   };
 
@@ -401,6 +413,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       await setSettings({
         role: $('mRole').value,
         themePreset,
+        autoArchiveEnabled: $('mAutoArchiveEnabled').checked,
         autoUpdateNotice: $('mAutoUpdate').checked,
         aiEnabled,
         aiProtocol,
@@ -424,6 +437,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   };
 
   $('mSaveSettings').onclick = () => saveAllSettings($('mAiStatus'));
+  $('mSaveAutoArchive').onclick = () => saveAllSettings($('mAutoArchiveStatus'));
   $('mSaveAi').onclick = () => saveAllSettings($('mAiTestStatus'));
 
   $('mTestAi').onclick = async () => {
@@ -568,6 +582,8 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   applyModalTheme($('mTheme').value);
   $('mTheme').onchange = () => applyModalTheme($('mTheme').value);
   $('mAutoUpdate').checked = settings.autoUpdateNotice !== false;
+  $('mAutoArchiveEnabled').checked = !!settings.autoArchiveEnabled;
+  $('mAutoArchiveDetails').open = !!settings.autoArchiveEnabled;
   const sw = swStatusRes?.ok ? swStatusRes.result : null;
   $('mSchoolWebStatus').textContent = sw?.registered
     ? '目前狀態：已授權並啟用。進到苗栗校網「最新消息 → 新增消息」時會顯示草稿帶入條（不自動送出）。'

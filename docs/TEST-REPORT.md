@@ -145,3 +145,10 @@ npm test 共 13 項通過。清單翻頁維持待辦讀取且無工具列。Chro
 ## v1.3.2
 
 測試日期：2026-12-31。命令：`npm test`。結果：**20 項通過、0 失敗**。新增動態主題配色單元測試（白／灰／透明濾除、自動跟隨與手動色票切換），並於 Playwright 未封裝擴充功能實測原站綠色表頭（`#2a6f4e`）時工具條自動換為綠色主題，以及同頁設定下拉切換「浪漫桐花紫（`#63479a`）」即時換色。
+
+## v1.3.2 補充修正（Extension context invalidated 防護）
+
+測試日期：2026-12-31。命令：`npm test`。結果：**22 項通過、0 失敗**。除前述重載失效防護、圖示型欄位辨識與決行歸檔註記完成判定外，本次新增選配「輔助自動歸檔（預設關閉＋強制風險警訊確認閘門）」測試：
+- **單元測試**：驗證 `DEFAULT_SETTINGS.autoArchiveEnabled === false`、`partitionAutoArchiveCandidates()` 精準排除密件／併案／缺欄／未註記／無開啟入口案件、`buildAutoArchiveRiskLines()` 包含誤歸檔／難以撤回／未實機驗證警訊、`executeAutoArchiveOne()` 在 `riskConfirmed: false`、密件或 `shouldAbort: () => true` 時零點擊拒絕／跳過／中止。
+- **Playwright 端對端測試（`/SPEED30/ListAutoArchive`）**：驗證預設關閉阻擋 UI 與背景直呼、非 `archive/` 頁面無法冒充觸發、個人設定 `#mAutoArchiveDetails` 預設收合、主動啟用後點擊仍必先跳出 `#riskModal` 且未勾選 `#riskAck` 時確認鍵 `disabled`、`Esc` 取消零送出且保留外層視窗、再次開啟時同意框已歸零、合格案件（`1150012360`）送出後確認移出清單（`verifiedRemoved`）而密件（`1150012361`）完全未開啟、彈窗文號不符（`1150012362`）與缺分類號（`1150012363`）立即中止並停在原站視窗未按送出鍵。
+- **正式站待驗證 `[!]`**：已修正並新增回歸斷言 `findArchiveAction()`、`findToolbarArchiveAction()` 與 `executeAutoArchiveOne()` **絕不選取或點擊 `a[data-speed-id="DecisionArchiveNotes"]`／`form#NoteDecisionAndSendArchiveInfo`（決行歸檔註記）**，模擬頁同時放置註記與「送歸檔」按鈕時斷言 `__wrongNoteClicked === false`。苗栗正式站真正的「送歸檔」按鈕與確認視窗 DOM 結構及撤銷流程仍列 **[!] 待實機驗證**。

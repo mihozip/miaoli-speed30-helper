@@ -56,6 +56,8 @@ async function init() {
   }
   await applyStoredTheme({ getSettings, getDetectedThemeHex });
   if (el('schoolWebEnabled')) el('schoolWebEnabled').checked = !!s.schoolWebEnabled;
+  if (el('autoArchiveEnabled')) el('autoArchiveEnabled').checked = !!s.autoArchiveEnabled;
+  if (el('autoArchiveDetails')) el('autoArchiveDetails').open = !!s.autoArchiveEnabled;
   if (el('autoUpdateNotice')) el('autoUpdateNotice').checked = s.autoUpdateNotice !== false;
   el('aiEnabled').checked = !!s.aiEnabled;
   if (el('aiDetails')) el('aiDetails').open = !!s.aiEnabled;
@@ -134,6 +136,7 @@ el('openRelease')?.addEventListener('click', () => {
 
 el('saveSettings').onclick = async () => {
   let schoolWebEnabled = !!el('schoolWebEnabled')?.checked;
+  const autoArchiveEnabled = !!el('autoArchiveEnabled')?.checked;
   const themePreset = el('themePreset')?.value || 'auto';
   const autoUpdateNotice = el('autoUpdateNotice') ? el('autoUpdateNotice').checked : true;
   const aiEnabled = el('aiEnabled').checked;
@@ -154,12 +157,12 @@ el('saveSettings').onclick = async () => {
       if (!granted) {
         el('aiStatus').textContent = '未授權本機端點連線權限，本機 AI 維持關閉。';
         el('aiEnabled').checked = false;
-        await setSettings({ role: el('role').value, themePreset, schoolWebEnabled, autoUpdateNotice, aiEnabled: false, aiProtocol, aiEndpoint, aiModel });
+        await setSettings({ role: el('role').value, themePreset, schoolWebEnabled, autoArchiveEnabled, autoUpdateNotice, aiEnabled: false, aiProtocol, aiEndpoint, aiModel });
         await chrome.runtime.sendMessage({ type: 'SYNC_SCHOOLWEB_BRIDGE', enabled: schoolWebEnabled }).catch(() => {});
         return;
       }
     }
-    await setSettings({ role: el('role').value, themePreset, schoolWebEnabled, autoUpdateNotice, aiEnabled, aiProtocol, aiEndpoint, aiModel });
+    await setSettings({ role: el('role').value, themePreset, schoolWebEnabled, autoArchiveEnabled, autoUpdateNotice, aiEnabled, aiProtocol, aiEndpoint, aiModel });
     await chrome.runtime.sendMessage({ type: 'SYNC_SCHOOLWEB_BRIDGE', enabled: schoolWebEnabled }).catch(() => {});
     await setLocalAiToken(el('aiToken').value);
     el('aiStatus').textContent = aiEnabled ? `設定已儲存（已啟用本機 AI：${aiEndpoint}）。` : '設定已儲存（AI 維持關閉）。';

@@ -1,5 +1,5 @@
 import {deadlineStatus, parseDate} from '../shared/utils.js';
-import {classifyStatus} from '../adapters/miaoli-speed30/workflow.js';
+import {classifyStatus, isArchivableDoc} from '../adapters/miaoli-speed30/workflow.js';
 import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
 import {applyStoredTheme} from '../modules/theme/detect.js';
 import {getSettings, getDetectedThemeHex} from '../shared/storage.js';
@@ -32,7 +32,8 @@ function render() {
     title.textContent = d.subject || '未提供主旨';
     const sub = document.createElement('small');
     const status = deadlineStatus(d.deadline);
-    sub.textContent = `${d.agency || '機關未提供'}｜${d.deadline || '無期限'}｜${status.label}`;
+    const archiveTag = isArchivableDoc(d) ? '｜可送歸檔' : '';
+    sub.textContent = `${d.agency || '機關未提供'}｜${d.deadline || '無期限'}｜${status.label}${archiveTag}`;
     sub.className = `status ${status.code}`;
     row.append(title, sub, mark);
     list.append(row);
@@ -55,10 +56,10 @@ async function refresh() {
     : '尚無清單資料；可手動背景讀取待辦數量。';
   const counts = { todo: 0, countersign: 0, approval: 0, archive: 0 };
   for (const item of items) {
-    const cls = classifyStatus(item.status, item.decision);
+    const cls = isArchivableDoc(item) ? 'archive' : classifyStatus(item.status, item.decision);
     if (cls) counts[cls]++;
   }
-  const knownStatus = hasList && (items.length === 0 || items.some(x => classifyStatus(x.status, x.decision)));
+  const knownStatus = hasList && (items.length === 0 || items.some(x => isArchivableDoc(x) || classifyStatus(x.status, x.decision)));
   const knownDeadline = hasList && (items.length === 0 || items.some(x => x.deadline));
   const stats = el('stats'); stats.replaceChildren();
   for (const [name, value] of [

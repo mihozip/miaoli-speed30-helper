@@ -189,11 +189,13 @@ export async function applyStoredTheme({ targetEl = document.documentElement, ge
   };
   const palette = await refresh();
   if (watch && globalThis.chrome?.storage?.onChanged?.addListener) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && (changes.speed30Settings || changes.speed30DetectedTheme)) {
-        refresh().catch(() => {});
-      }
-    });
+    try {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && (changes.speed30Settings || changes.speed30DetectedTheme)) {
+          refresh().catch(() => {});
+        }
+      });
+    } catch {}
   }
   return palette;
 }

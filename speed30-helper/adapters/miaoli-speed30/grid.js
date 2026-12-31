@@ -1,4 +1,8 @@
 import {SELECTORS, isVisible} from './selectors.js';
+import {
+  findArchiveAction, findToolbarArchiveAction,
+  hasDecisionArchiveNote, isDecisionPending, isArchiveStatusText
+} from './workflow.js';
 import {text} from '../../shared/utils.js';
 
 // 欄位代碼與表頭文字依優先順序排列；已納入苗栗 SPEED30 實機表頭結構（文/速/密/決/公文文號/主旨/來文單位/限辦日期）。
@@ -128,8 +132,25 @@ function extractDocNumber(raw) {
 function cellOwnText(cell) {
   if (!cell) return '';
   const clone = cell.cloneNode(true);
-  clone.querySelectorAll?.('.speed30-row-actions,.speed30-due-badge,.speed30-row-secret').forEach(el => el.remove());
+  clone.querySelectorAll?.('.speed30-row-actions,.speed30-due-badge,.speed30-row-secret,.speed30-archive-badge').forEach(el => el.remove());
   return text(clone.textContent);
+}
+
+const ARCHIVE_BUTTON_ONLY_HINT = /^(?:決行歸檔註記|歸檔註記|點選.*註記|開啟.*歸檔)$/;
+
+function extractDecisionValue(cell) {
+  const own = cellOwnText(cell);
+  if (own) return own;
+  if (!cell?.querySelectorAll) return null;
+  for (const el of cell.querySelectorAll('[title],[aria-label],[data-original-title],[data-title]')) {
+    if (el.closest?.('.speed30-row-actions,.speed30-due-badge,.speed30-row-secret,.speed30-archive-badge')) continue;
+    for (const attr of ['title', 'aria-label', 'data-original-title', 'data-title']) {
+      const hint = text(el.getAttribute?.(attr));
+      if (!hint || ARCHIVE_BUTTON_ONLY_HINT.test(hint)) continue;
+      if (hasDecisionArchiveNote(hint) || isDecisionPending(hint)) return hint;
+    }
+  }
+  return null;
 }
 
 export function getGridRows(grid) {
@@ -197,6 +218,7 @@ export function readGrid(root = document) {
   const cols = columns(grid);
   const rows = getGridRows(grid);
   const idx = Object.fromEntries(Object.keys(fields).map(k => [k, indexFor(cols, k)]));
+  const toolbarArchive = findToolbarArchiveAction(root);
 
   return rows.map(({ row, lockedRow, cells }, index) => {
     const value = key => {
@@ -209,19 +231,47 @@ export function readGrid(root = document) {
     const number = extractDocNumber(rawNumber);
     const subject = value('subject') || text(row.querySelector('a.page-slide-click')?.textContent) || null;
     const deadline = extractDate(value('deadline'));
-    const decision = value('decision');
-    const confidential = value('confidential');
-    const restricted = !!(confidential && /密|限閱|保密/.test(confidential) && !/非密|普通/.test(confidential));
     const rawStatus = value('status');
-    const status = rawStatus || (/^(決|決存)$/.test(text(decision)) ? '決行存查' : null);
+    const decisionCell = idx.decision >= 0 ? cells[idx.decision] : null;
+    const decision = decisionCell ? extractDecisionValue(decisionCell) : null;
+    const confCell = idx.confidential >= 0 ? cells[idx.confidential] : null;
+    const confidential = value('confidential');
+    const hasSecretIcon = !!(
+      confCell?.querySelector?.('.gi-permission-secret')
+      || row.querySelector('.gi-permission-secret')
+      || lockedRow?.querySelector?.('.gi-permission-secret')
+    );
+    const restricted = hasSecretIcon || !!(confidential && /密|限閱|保密/.test(confidential) && !/非密|普通/.test(confidential));
+    const catCell = idx.category >= 0 ? cells[idx.category] : null;
+    const categoryFromIcon = catCell?.querySelector?.('.gi-doc-receipt') ? '收文'
+      : catCell?.querySelector?.('.gi-doc-create') ? '創簽稿'
+      : catCell?.querySelector?.('.gi-doc-unit-receipt') ? '單位收文'
+      : catCell?.querySelector?.('.gi-doc-assign') ? '分文'
+      : catCell?.querySelector?.('.gi-doc-dispatch') ? '發文'
+      : null;
+    const speedCell = idx.speed >= 0 ? cells[idx.speed] : null;
+    const speedFromIcon = speedCell?.querySelector?.('.gi-urgency-most') ? '最速件'
+      : speedCell?.querySelector?.('.gi-urgency-express') ? '速件'
+      : speedCell?.querySelector?.('.gi-urgency-limited') ? '限期公文'
+      : null;
+    const merged = !!(row.querySelector('.gi-combine') || lockedRow?.querySelector?.('.gi-combine'));
+    const decisionDone = hasDecisionArchiveNote(decision);
+    const decisionPending = isDecisionPending(decision);
+    const archiveReady = decisionDone || (!decisionPending && isArchiveStatusText(rawStatus));
+    const hasRowCheckbox = !!(lockedRow?.querySelector?.('input[type="checkbox"]') || row.querySelector('input[type="checkbox"]'));
+    const hasArchiveLink = !!(findArchiveAction(lockedRow) || findArchiveAction(row) || (toolbarArchive && hasRowCheckbox));
+    const status = rawStatus || (decisionDone ? '決行存查' : null);
     return {
       id: number || row.getAttribute('data-uid') || row.getAttribute('data-id') || String(index + 1),
       subject,
       agency: value('agency'),
       deadline,
-      category: value('category'),
-      speed: value('speed'),
+      category: value('category') || categoryFromIcon,
+      speed: value('speed') || speedFromIcon,
       restricted,
+      merged,
+      archiveReady,
+      hasArchiveLink,
       status,
       decision: decision || null,
       number

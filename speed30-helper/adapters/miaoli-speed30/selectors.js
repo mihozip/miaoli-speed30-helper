@@ -1,6 +1,9 @@
 // 苗栗正式站 DOM 尚待實機核對。所有候選 selector 與安全框架走訪集中於此。
 export const SELECTORS = {
   auth: [
+    '#HomeIndex',
+    '#WaitForSendToArchiveDetail',
+    '#ToDoCaseHandling',
     '[data-speed-funcid="ToDoCaseHandling"]',
     '[data-speed-badge*="ToDoCount"]',
     '#ToDoGrid',
@@ -69,6 +72,60 @@ export const SELECTORS = {
     rightList: ['#ctl00_SubPlace_dlReadUsr_RightListBox', 'select[id*="RightListBox" i]', '#countersignUnits'],
     serial: ['#ctl00_SubPlace_rdoFlow', 'input[type="radio"][id*="rdoFlow" i]'],
     parallel: ['#ctl00_SubPlace_rdoSub', 'input[type="radio"][id*="rdoSub" i]']
+  },
+  // 候選 selector：苗栗正式站「送歸檔」按鈕與確認視窗 DOM 結構尚未實機驗證 [!]；
+  // 已明確排除「決行歸檔註記」（DecisionArchiveNotes / form#NoteDecisionAndSendArchiveInfo），不得與送歸檔混用。
+  archiveDialog: {
+    sendTrigger: [
+      'a[data-speed-id*="SendToArchive" i]',
+      'button[data-speed-id*="SendToArchive" i]',
+      'a[data-speed-action*="SendToArchive" i]',
+      'button[data-speed-action*="SendToArchive" i]',
+      'a[data-speed-id="SendArchive"]',
+      'button[data-speed-id="SendArchive"]',
+      'a[data-speed-action="SendArchive"]',
+      'button[data-speed-action="SendArchive"]'
+    ],
+    form: [
+      'form[id*="SendToArchive" i]',
+      'form[action*="SendToArchive" i]',
+      '[data-speed-dialog="send-to-archive"]'
+    ],
+    docNumber: [
+      '#DocNumber',
+      'input[name="DocNumber"]'
+    ],
+    classification: [
+      '#ClassificationNumberIdentity',
+      '#ClassificationNumberIdentityList',
+      'input[name="ClassificationNumber"]'
+    ],
+    folder: [
+      '#FolderNumber',
+      'input[name="FolderNumber"]'
+    ],
+    retention: [
+      '#RetentionPeriod',
+      'input[name="RetentionPeriod"]'
+    ],
+    validationError: [
+      '.field-validation-error',
+      '.validation-summary-errors',
+      '[data-archive-error]'
+    ],
+    submitButton: [
+      'a[data-speed-control="SendToArchive"]',
+      'button[data-speed-control="SendToArchive"]',
+      'a[data-speed-id*="ConfirmSendToArchive" i]',
+      'button[data-speed-id*="ConfirmSendToArchive" i]',
+      'a[data-speed-control="Save"]',
+      'button[data-speed-control="Save"]'
+    ],
+    requiredFlags: {
+      classification: 'input[data-speed-id="RequiredClassificationNumber"]',
+      folder: 'input[data-speed-id="RequiredFolderNumber"]'
+    },
+    loadingMasks: '#blockUI, .k-loading-mask'
   },
   masks: [
     'dialog[open]',
