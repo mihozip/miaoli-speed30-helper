@@ -585,10 +585,21 @@ async function renderEditorBar(host) {
       runBtn.textContent = '確認送至本機模型';
       runBtn.onclick = async () => {
         runBtn.disabled = true;
+        runBtn.textContent = '本機模型運算中…';
         resultWrap.replaceChildren();
+        const progress = document.createElement('p');
+        progress.className = 'meta';
+        let sec = 0;
+        progress.textContent = `正在由本機模型（${settings.aiModel}）生成建議草稿，純 CPU 電腦約需 15～45 秒，請稍候…`;
+        resultWrap.append(progress);
+        const tick = setInterval(() => {
+          sec++;
+          progress.textContent = `正在由本機模型（${settings.aiModel}）生成建議草稿，已等待 ${sec} 秒…（純 CPU 電腦約需 15～45 秒）`;
+        }, 1000);
         try {
           const res = await sendRuntime({ type: 'AI_SUGGEST', task: taskSelect.value, restricted: !!doc.restricted, subject: doc.subject, agency: doc.agency, deadline: doc.deadline, body: doc.body });
           if (!res?.ok) throw Error(res?.error || '本機模型呼叫失敗');
+          resultWrap.replaceChildren();
           const out = document.createElement('textarea');
           out.value = res.result.content;
           const useBtn = document.createElement('button');
@@ -598,15 +609,18 @@ async function renderEditorBar(host) {
           useBtn.onclick = () => promptFillTemplate({ name: 'AI 建議草稿', content: out.value });
           const label = document.createElement('p');
           label.className = 'meta';
-          label.textContent = res.result.label;
+          label.textContent = `${res.result.label}（耗時 ${sec || 1} 秒）`;
           resultWrap.append(label, out, useBtn);
         } catch (err) {
+          resultWrap.replaceChildren();
           const p = document.createElement('p');
           p.className = 'meta';
           p.textContent = `呼叫失敗：${err.message || err}`;
           resultWrap.append(p);
         } finally {
+          clearInterval(tick);
           runBtn.disabled = false;
+          runBtn.textContent = '確認送至本機模型';
         }
       };
       box.append(taskSelect, preview, hint, runBtn, resultWrap);

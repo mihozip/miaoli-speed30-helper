@@ -1,7 +1,15 @@
 // AI 擴充介面：預設完全關閉；依 AGENTS.md 資安規範僅允許本機模型端點（localhost / 127.0.0.1 / [::1]），禁止將真實公文送至外部雲端 AI。
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-const REQUEST_TIMEOUT_MS = 30000;
+const REQUEST_TIMEOUT_MS = 120000;
+const TASK_MAX_TOKENS = {
+  opinion: 220,
+  approval: 160,
+  line: 220,
+  countersign: 300,
+  summary: 360,
+  announcement: 380
+};
 
 export const AI_TASKS = {
   opinion: {
@@ -77,7 +85,7 @@ export function buildPromptPayload({ task = 'opinion', role = '文書人員', su
     subject ? `公文主旨：${String(subject).slice(0, 400)}` : '',
     agency ? `來文機關：${String(agency).slice(0, 120)}` : '',
     deadline ? `辦理期限：${String(deadline).slice(0, 60)}` : '',
-    body ? `說明摘錄：${String(body).slice(0, 2000)}` : ''
+    body ? `說明摘錄：${String(body).slice(0, 900)}` : ''
   ].filter(Boolean).join('\n');
   const { redacted, hits } = redactWithReport(raw);
   return {
@@ -150,10 +158,12 @@ export class LocalProvider {
     const url = `${this.baseUrl}${path}`;
     assertLocalEndpoint(url);
 
+    const maxTokens = TASK_MAX_TOKENS[payload.task] || 260;
     const requestBody = isOpenAi
       ? {
         model: this.model,
-        temperature: 0.3,
+        temperature: 0.25,
+        max_tokens: maxTokens,
         messages: [
           { role: 'system', content: payload.system },
           { role: 'user', content: payload.user }
@@ -162,7 +172,12 @@ export class LocalProvider {
       : {
         model: this.model,
         stream: false,
-        options: { temperature: 0.25 },
+        keep_alive: '15m',
+        options: {
+          temperature: 0.25,
+          num_ctx: 2048,
+          num_predict: maxTokens
+        },
         messages: [
           { role: 'system', content: payload.system },
           { role: 'user', content: payload.user }
@@ -196,6 +211,11 @@ export class LocalProvider {
         content,
         redactedHits: payload.redactedHits
       };
+    } catch (err) {
+      if (err?.name === 'AbortError' || /aborted/i.test(String(err?.message || err || ''))) {
+        throw Error(`本機模型回應超過 ${Math.round(REQUEST_TIMEOUT_MS / 1000)} 秒已中止；純 CPU 電腦初次載入模型較慢，請再試一次或改用較輕量模型。`);
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
     }
