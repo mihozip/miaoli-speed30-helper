@@ -188,6 +188,14 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     await modal.locator('#mRole').selectOption('總務主任');
     await modal.locator('#mSaveSettings').click();
     assert.match(await modal.locator('#mAiStatus').textContent(), /設定已儲存並即時套用/);
+    // 驗證展開本機 AI 後，測試結果直接顯示在按鈕正下方 #mAiTestStatus（不會躲在捲軸上方）
+    await modal.locator('#mAiDetails > summary').click();
+    await modal.locator('#mAiEndpoint').fill('https://api.openai.com/v1');
+    await modal.locator('#mTestAi').click();
+    assert.match(await modal.locator('#mAiTestStatus').textContent(), /僅允許本機模型端點/);
+    await modal.locator('#mAiEndpoint').fill('http://127.0.0.1:11434');
+    await modal.locator('#mSaveAi').click();
+    assert.match(await modal.locator('#mAiTestStatus').textContent(), /設定已儲存並即時套用/);
     await modal.locator('.tab[data-tab="templates"]').click();
     assert.equal(await modal.locator('#tplList option').count(), 24);
     await modal.locator('.tab[data-tab="archive"]').click();

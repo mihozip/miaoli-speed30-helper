@@ -151,20 +151,32 @@ el('saveSettings').onclick = async () => {
 };
 
 el('testAi').onclick = async () => {
+  const btn = el('testAi');
+  const box = el('aiTestStatus') || el('aiStatus');
   const endpoint = el('aiEndpoint').value.trim();
   const protocol = el('aiProtocol').value;
   const model = el('aiModel').value.trim();
   const token = el('aiToken').value.trim();
+  btn.disabled = true;
+  btn.textContent = '測試連線中…';
   try {
     assertLocalEndpoint(endpoint);
     await requestLocalPermission(endpoint);
+    box.textContent = '測試本機模型連線中…';
     el('aiStatus').textContent = '測試本機模型連線中…';
     const res = await chrome.runtime.sendMessage({ type: 'AI_TEST_LOCAL', endpoint, protocol, model, token });
     if (!res?.ok) throw Error(res?.error || '本機連線失敗');
     const list = res.result?.models?.length ? `可用模型：${res.result.models.slice(0, 6).join('、')}` : '端點回應正常';
-    el('aiStatus').textContent = `本機連線成功（${res.result.protocol}）｜${list}`;
+    const msg = `✅ 本機連線成功（${res.result.protocol}）｜${list}`;
+    box.textContent = msg;
+    el('aiStatus').textContent = msg;
   } catch (e) {
-    el('aiStatus').textContent = `連線失敗：${e.message || e}`;
+    const msg = `連線失敗：${e.message || e}`;
+    box.textContent = msg;
+    el('aiStatus').textContent = msg;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '測試本機模型連線';
   }
 };
 

@@ -115,6 +115,8 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
     button[hidden]{display:none}
     button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
     .status{margin:0;font-size:12.5px;color:#244476;min-height:18px;white-space:pre-wrap}
+    .status.ok{background:#ecfdf5;border:1px solid #86efac;color:#065f46;padding:7px 10px;border-radius:6px;font-weight:600}
+    .status.err{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:7px 10px;border-radius:6px;font-weight:600}
     details.advanced{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:10px 14px}
     details.advanced > summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#2c4f85;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none}
     details.advanced > summary::-webkit-details-marker{display:none}
@@ -193,7 +195,9 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
               </div>
               <div class="toolbar">
                 <button type="button" class="secondary" id="mTestAi">測試本機模型連線</button>
+                <button type="button" class="primary" id="mSaveAi">儲存並套用本機 AI</button>
               </div>
+              <p class="status" id="mAiTestStatus" role="status"></p>
             </div>
           </details>
 
@@ -368,7 +372,13 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       : '無法存取剪貼簿；請改由瀏覽器右上角擴充功能圖示點「複製欄位診斷」。';
   };
 
-  $('mSaveSettings').onclick = async () => {
+  const setStatusBox = (el, text, kind = '') => {
+    if (!el) return;
+    el.textContent = text;
+    el.className = kind ? `status ${kind}` : 'status';
+  };
+
+  const saveAllSettings = async (targetStatusEl) => {
     const aiEnabled = $('mAiEnabled').checked;
     const aiProtocol = $('mAiProtocol').value;
     const aiEndpoint = $('mAiEndpoint').value.trim() || 'http://127.0.0.1:11434';
@@ -385,31 +395,48 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       });
       await sendRuntime({ type: 'SET_LOCAL_AI_TOKEN', token: $('mAiToken').value });
       $('mReloadPage').hidden = true;
-      $('mAiStatus').textContent = aiEnabled
-        ? `設定已儲存並即時套用（本機 AI：${aiEndpoint}）。`
-        : '設定已儲存並即時套用。';
+      const msg = aiEnabled
+        ? `✅ 設定已儲存並即時套用（已啟用本機 AI：${aiModel} @ ${aiEndpoint}）。`
+        : '✅ 設定已儲存並即時套用。';
+      setStatusBox($('mAiStatus'), msg, 'ok');
+      if (targetStatusEl && targetStatusEl !== $('mAiStatus')) setStatusBox(targetStatusEl, msg, 'ok');
       onSaved?.();
     } catch (e) {
-      $('mAiStatus').textContent = formatError(e, '儲存失敗：');
+      const errMsg = formatError(e, '儲存失敗：');
+      setStatusBox($('mAiStatus'), errMsg, 'err');
+      if (targetStatusEl && targetStatusEl !== $('mAiStatus')) setStatusBox(targetStatusEl, errMsg, 'err');
       if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
     }
   };
 
+  $('mSaveSettings').onclick = () => saveAllSettings($('mAiStatus'));
+  $('mSaveAi').onclick = () => saveAllSettings($('mAiTestStatus'));
+
   $('mTestAi').onclick = async () => {
+    const btn = $('mTestAi');
     const endpoint = $('mAiEndpoint').value.trim();
     const protocol = $('mAiProtocol').value;
     const model = $('mAiModel').value.trim();
     const token = $('mAiToken').value.trim();
+    btn.disabled = true;
+    btn.textContent = '測試連線中…';
     try {
       assertLocalEndpoint(endpoint);
-      $('mAiStatus').textContent = '測試本機模型連線中…';
+      setStatusBox($('mAiTestStatus'), '測試本機模型連線中…');
       const res = await sendRuntime({ type: 'AI_TEST_LOCAL', endpoint, protocol, model, token });
       if (!res?.ok) throw Error(res?.error || '本機連線失敗');
       const models = res.result?.models?.length ? `可用模型：${res.result.models.slice(0, 6).join('、')}` : '端點回應正常';
-      $('mAiStatus').textContent = `本機連線成功（${res.result.protocol}）｜${models}`;
+      const okMsg = `✅ 本機連線成功（${res.result.protocol}）｜${models}`;
+      setStatusBox($('mAiTestStatus'), okMsg, 'ok');
+      setStatusBox($('mAiStatus'), okMsg, 'ok');
     } catch (e) {
-      $('mAiStatus').textContent = formatError(e, '連線失敗：');
+      const errMsg = formatError(e, '連線失敗：');
+      setStatusBox($('mAiTestStatus'), errMsg, 'err');
+      setStatusBox($('mAiStatus'), errMsg, 'err');
       if (isContextInvalidated(e)) $('mReloadPage').hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '測試本機模型連線';
     }
   };
 
