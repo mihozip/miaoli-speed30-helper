@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPEED30 公文小助手</title>
+<style>
+body{width:390px;margin:0;background:#f5f7fb;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif}
+header{background:white;border-bottom:1px solid #dfe4ea;padding:15px 16px 11px}h1{font-size:17px;margin:0 0 4px}.sub{font-size:12px;color:#667085}
+main{padding:12px}.card{background:white;border:1px solid #dfe4ea;border-radius:12px;padding:12px;margin-bottom:10px}
+.hero{text-align:center}.big{font-size:32px;font-weight:750}.caption{font-size:12px;color:#667085}
+.period{display:grid;grid-template-columns:1fr 1fr;gap:8px}.period-card{border:1px solid #dfe4ea;border-radius:10px;padding:10px}
+.period-title{font-size:12px;font-weight:700}.period-time{font-size:11px;color:#667085;margin-top:2px}.period-status{font-size:13px;font-weight:700;margin-top:7px}
+.row{display:flex;justify-content:space-between;padding:6px 0}.label{font-size:12px;color:#667085}.value{font-size:12px;font-weight:650}.ok{color:#16803c}.bad{color:#b42318}.warn{color:#9a6700}
+button{width:100%;border:0;border-radius:9px;padding:10px 12px;background:#2563eb;color:white;font-size:14px;margin-top:8px}.secondary{background:white;color:#2563eb;border:1px solid #b9cdfb}
+.log{font-size:11px;line-height:1.55}.log-item{padding:5px 0;border-bottom:1px dashed #e6e8ed}.muted{color:#667085}.note{color:#667085;font-size:11px;line-height:1.55;margin-top:10px}
+</style>
+</head>
+<body>
+<header><h1>🐈‍⬛ SPEED30 公文小助手</h1><div class="sub">V0.4｜公文檢查紀錄與漏檢提醒</div></header>
+<main>
+<div class="card hero"><div id="todoCount" class="big">—</div><div id="todoCaption" class="caption">按下方按鈕背景確認待辦</div></div>
+<div class="card"><div class="period">
+<div class="period-card"><div class="period-title">上午</div><div class="period-time">08:00–12:00</div><div id="morningStatus" class="period-status">—</div><div id="morningTime" class="period-time">尚無紀錄</div></div>
+<div class="period-card"><div class="period-title">下午</div><div class="period-time">12:00–16:00</div><div id="afternoonStatus" class="period-status">—</div><div id="afternoonTime" class="period-time">尚無紀錄</div></div>
+</div></div>
+<div class="card">
+<div class="row"><span class="label">Session</span><span id="session" class="value">尚未檢查</span></div>
+<div class="row"><span class="label">今日</span><span id="workday" class="value">—</span></div>
+<button id="probe">背景讀取待辦</button><button id="test" class="secondary">測試提醒通知</button>
+</div>
+<div class="card"><strong style="font-size:12px">今日最近紀錄</strong><div id="log" class="log"><div class="muted">尚無紀錄</div></div></div>
+<div class="note">上午 08:00–12:00、下午 12:00–16:00 各至少要有一次成功紀錄；週一至週五整個時段沒有紀錄，就在 12:00 或 16:00 提醒。小助手不會刻意替 SPEED30 Session 續命。</div>
+</main>
+<script src="popup.js"></script>
+</body></html>
