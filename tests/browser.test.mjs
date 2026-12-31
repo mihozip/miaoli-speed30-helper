@@ -147,6 +147,7 @@ test('離線模擬站與擴充功能整合', async () => {
     await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.querySelector('[data-action="quick"]').click());
     await page.waitForTimeout(200);
     assert.equal(await page.locator('#noteEditor').inputValue(), '原有擬辦');
+    await page.keyboard.press('Escape');
 
     await page.locator('#expireSession').click();
     await page.waitForTimeout(400);

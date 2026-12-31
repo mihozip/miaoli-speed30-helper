@@ -12,7 +12,8 @@ function ensureRowStyle() {
   const st = document.createElement('style');
   st.id = ROW_STYLE_ID;
   st.textContent = `
-    .speed30-row-actions{display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:4px;vertical-align:middle}
+    .speed30-row-actions{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:6px;vertical-align:middle}
+    .speed30-row-cell{white-space:normal !important;overflow:visible !important}
     .speed30-row-btn{font:600 12px/1.3 'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;padding:2px 8px;border-radius:4px;border:1px solid #c5d7ea;background:#fff;color:#2c4f85;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}
     .speed30-row-btn:hover{background:#edf4fc;border-color:#2c4f85}
     .speed30-row-btn.primary{background:#2c4f85;border-color:#2c4f85;color:#fff}
@@ -177,8 +178,9 @@ function syncRowButtons(docs) {
   rows.forEach(({ cells }, i) => {
     const doc = docs[i];
     if (!doc) return;
-    const targetCell = (idx.subject >= 0 && cells[idx.subject]) || (idx.number >= 0 && cells[idx.number]);
+    const targetCell = (idx.number >= 0 && cells[idx.number]) || (idx.subject >= 0 && cells[idx.subject]);
     if (!targetCell) return;
+    targetCell.classList.add('speed30-row-cell');
 
     const existing = targetCell.querySelector('.speed30-row-actions');
     if (existing && existing.dataset.speed30DocId === doc.id) return;
@@ -225,6 +227,7 @@ export function unmountInlineUI() {
   closeSettingsModal();
   document.getElementById(BAR_ID)?.remove();
   document.querySelectorAll('.speed30-row-actions').forEach(el => el.remove());
+  document.querySelectorAll('.speed30-row-cell').forEach(el => el.classList.remove('speed30-row-cell'));
   document.getElementById(ROW_STYLE_ID)?.remove();
   setInlineBarMounted(false);
 }

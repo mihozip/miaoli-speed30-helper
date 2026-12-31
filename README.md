@@ -1,4 +1,4 @@
-# SPEED30 公文小助手｜苗栗縣學校版（v1.0.10）
+# SPEED30 公文小助手｜苗栗縣學校版（v1.0.11）
 
 專為苗栗縣各級學校行政人員設計的 **Chrome / Microsoft Edge（Manifest V3）** 瀏覽器擴充功能，適用苗栗縣 SPEED30 公文管理整合系統（`https://od30.miaoli.gov.tw/SPEED30/*`）。
 
@@ -9,7 +9,7 @@
 ## 快速安裝（3 分鐘完成）
 
 ### 方式一：直接下載安裝包（推薦，免用 Git）
-1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.0.10.zip`**。
+1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.0.11.zip`**。
 2. 將 ZIP 解壓縮到電腦中固定的資料夾（例如 `D:\speed30-helper-miaoli`，**之後請勿刪除或移動該資料夾**）。
 3. 開啟瀏覽器擴充功能管理頁：
    - **Chrome**：網址列輸入 `chrome://extensions/`
@@ -40,7 +40,7 @@ cd miaoli-speed30-helper
 
 ### 2. 待辦清單頁：直接預擬辦與讀明細
 - 每筆一般公文旁會顯示 **「預擬辦」** 與 **「讀明細」** 快捷按鈕（密件列則自動標示為 **「密件（不自動擷取）」**）。
-- 點選 **「預擬辦」** 會展開側邊工作抽屜並鎖定該筆公文：
+- 點選 **「預擬辦」** 會在 **畫面正中央開啟寬敞的左右雙欄工作視窗**（左邊選公文、右邊直接看內容與擬辦，也可一鍵切換靠右／靠左）：
   1. 可按 **「讀原站明細」** 檢視原站滑出說明摘要。
   2. 直接點選推薦範本並微調擬辦草稿。
   3. 按 **「開啟公文並帶入草稿」** 進入 Editor 畫面；進入後抽屜頂部會顯示剛才的預擬辦草稿與文號核對提示，核對原文後點一下 **「確認填入擬辦欄」** 即可完成填入。

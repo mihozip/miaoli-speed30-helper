@@ -60,11 +60,12 @@ function applyDockSide(root, side) {
   const shell = root.getElementById('shell');
   const dockBtn = root.getElementById('dockSide');
   if (!shell) return;
-  const normalized = side === 'left' ? 'left' : 'right';
+  const normalized = ['center', 'right', 'left'].includes(side) ? side : 'center';
   shell.dataset.side = normalized;
   if (dockBtn) {
-    dockBtn.textContent = normalized === 'right' ? '移至左側' : '移至右側';
-    dockBtn.setAttribute('aria-label', normalized === 'right' ? '將工作面板切換至畫面左側' : '將工作面板切換至畫面右側');
+    const labelMap = { center: '切換右側', right: '切換左側', left: '切換置中' };
+    dockBtn.textContent = labelMap[normalized];
+    dockBtn.setAttribute('aria-label', `切換工作面板位置（目前：${normalized === 'center' ? '置中大視窗' : normalized === 'right' ? '畫面右側' : '畫面左側'}）`);
   }
 }
 
@@ -284,6 +285,11 @@ async function renderListWorkspace(root, applyDraftFn) {
       : content
         ? '已暫存擬辦草稿（目前列找不到明確開啟連結，請自行點選原站該筆公文，進入編輯頁後即可一鍵帶入）。'
         : '找不到目前列的開啟連結，請直接在原站點選該筆公文。';
+    if (opened && root.getElementById('shell')?.dataset.side === 'center') {
+      root.getElementById('panel').hidden = true;
+      root.getElementById('toggle')?.setAttribute('aria-expanded', 'false');
+      root.getElementById('backdrop').hidden = true;
+    }
   };
 }
 
@@ -373,16 +379,21 @@ export function mountToolbar() {
   root.innerHTML = `<style>
     :host{font-family:system-ui,'Microsoft JhengHei','Noto Sans TC',sans-serif;color:#14283b}
     *{box-sizing:border-box}
+    #backdrop{position:fixed;inset:0;background:rgba(15,35,60,.42);pointer-events:auto}
+    #backdrop[hidden]{display:none}
     #shell{position:fixed;top:56px;bottom:12px;right:0;display:flex;align-items:flex-start;pointer-events:none}
     #shell[data-side="left"]{right:auto;left:0;flex-direction:row-reverse}
+    #shell[data-side="center"]{inset:0;align-items:center;justify-content:center;padding:18px}
+    #shell[data-side="center"] #toggle{position:fixed;right:0;top:18vh;margin-top:0}
     #toggle{pointer-events:auto;margin-top:12vh;width:40px;padding:12px 6px;border:0;border-radius:12px 0 0 12px;background:#2c4f85;color:#fff;cursor:pointer;box-shadow:-2px 4px 16px rgba(44,79,133,.28);display:flex;flex-direction:column;align-items:center;gap:6px;font:700 13px/1.2 inherit;letter-spacing:1px}
     #toggle[hidden]{display:none}
     #shell[data-side="left"] #toggle{border-radius:0 12px 12px 0;box-shadow:2px 4px 16px rgba(44,79,133,.28)}
     #toggle .label{writing-mode:vertical-rl;text-orientation:upright}
     #toggleBadge{background:#1885e6;color:#fff;border-radius:999px;padding:1px 6px;font-size:11px;font-weight:800;min-width:20px;text-align:center}
     #toggleBadge[hidden]{display:none}
-    #panel{pointer-events:auto;width:min(420px,92vw);height:100%;margin-right:10px;background:#f4f7fb;border:1px solid #cddceb;border-radius:10px;box-shadow:0 8px 28px rgba(44,79,133,.2);display:flex;flex-direction:column;overflow:hidden}
+    #panel{position:relative;z-index:2;pointer-events:auto;width:min(420px,92vw);height:100%;margin-right:10px;background:#f4f7fb;border:1px solid #cddceb;border-radius:10px;box-shadow:0 8px 28px rgba(44,79,133,.2);display:flex;flex-direction:column;overflow:hidden}
     #shell[data-side="left"] #panel{margin-right:0;margin-left:10px}
+    #shell[data-side="center"] #panel{width:min(980px,94vw);height:min(84vh,740px);margin:0;border-radius:12px;box-shadow:0 16px 48px rgba(15,35,60,.34)}
     #panel[hidden]{display:none}
     .header{background:#2c4f85;color:#fff;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
     .header-title{display:flex;align-items:center;gap:8px;min-width:0}
@@ -394,9 +405,22 @@ export function mountToolbar() {
     .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 12px;background:#e9f0f8;border-bottom:1px solid #d4e2f0}
     .tab-btn{border:0;border-radius:999px;padding:6px 6px;background:transparent;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
     .tab-btn.active{background:#2c4f85;color:#fff;box-shadow:0 1px 4px rgba(44,79,133,.2)}
-    .body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-    .tab-pane{display:flex;flex-direction:column;gap:10px}
+    .body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+    .tab-pane{display:flex;flex-direction:column;gap:10px;min-height:0}
     .tab-pane[hidden]{display:none}
+    #shell[data-side="center"] .tab-pane[data-pane="list"]{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:12px;height:100%;align-items:stretch}
+    #shell[data-side="center"] .tab-pane[data-pane="list"][hidden]{display:none}
+    #shell[data-side="center"] .tab-pane[data-pane="list"] > .card{min-height:0;overflow:hidden}
+    #shell[data-side="center"] #listItems{max-height:none;flex:1;min-height:0}
+    #shell[data-side="center"] #listSelectedBox{display:flex;flex-direction:column;overflow-y:auto}
+    #shell[data-side="center"] #listSelectedBox[hidden]{display:none}
+    #shell[data-side="center"] #listDraftInput{min-height:110px;flex:1}
+    #shell[data-side="center"] .tab-pane[data-pane="sign"]{display:grid;grid-template-columns:340px 1fr;gap:12px;align-items:start}
+    #shell[data-side="center"] .tab-pane[data-pane="sign"][hidden]{display:none}
+    @media(max-width:760px){
+      #shell[data-side="center"] .tab-pane[data-pane="list"],
+      #shell[data-side="center"] .tab-pane[data-pane="sign"]{display:flex;flex-direction:column;height:auto}
+    }
     .card{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(44,79,133,.05)}
     .card h3{margin:0;font-size:13.5px;color:#2c4f85}
     #statusBadge{font-size:12.5px;color:#244476;background:#edf4fc;border:1px solid #c7d9ec;border-radius:6px;padding:7px 10px;line-height:1.45}
@@ -462,8 +486,9 @@ export function mountToolbar() {
       #message{color:#cde0ec}
     }
   </style>
-  <div id="shell" data-side="right">
-    <button id="toggle" type="button" aria-expanded="false" aria-controls="panel" title="展開或收合公文小助手側邊面板">
+  <div id="shell" data-side="center">
+    <div id="backdrop" hidden></div>
+    <button id="toggle" type="button" aria-expanded="false" aria-controls="panel" title="展開或收合公文小助手工作面板">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
       <span class="label">公文助手</span>
       <span id="toggleBadge" hidden></span>
@@ -512,20 +537,22 @@ export function mountToolbar() {
         </section>
 
         <section class="tab-pane" data-pane="sign">
-          <div id="statusBadge" role="status">偵測畫面中…</div>
-          <div id="targetWrap" class="card" hidden>
-            <label for="targetSelect" style="font-size:12.5px;font-weight:600">擬辦填入目標欄位</label>
-            <select id="targetSelect"></select>
-          </div>
-          <div class="card">
-            <h3>快速簽辦操作</h3>
-            <div class="actions">
-              <button type="button" data-action="quick">快速擬辦</button>
-              <button type="button" data-action="templates">常用範本</button>
-              <button type="button" data-action="countersign">快速會辦</button>
-              <button type="button" data-action="summary">公文摘要</button>
-              <button type="button" data-action="ai" hidden>AI 建議（本機）</button>
-              <button type="button" data-action="subject" class="secondary">複製主旨</button>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div id="statusBadge" role="status">偵測畫面中…</div>
+            <div id="targetWrap" class="card" hidden>
+              <label for="targetSelect" style="font-size:12.5px;font-weight:600">擬辦填入目標欄位</label>
+              <select id="targetSelect"></select>
+            </div>
+            <div class="card">
+              <h3>快速簽辦操作</h3>
+              <div class="actions">
+                <button type="button" data-action="quick">快速擬辦</button>
+                <button type="button" data-action="templates">常用範本</button>
+                <button type="button" data-action="countersign">快速會辦</button>
+                <button type="button" data-action="summary">公文摘要</button>
+                <button type="button" data-action="ai" hidden>AI 建議（本機）</button>
+                <button type="button" data-action="subject" class="secondary">複製主旨</button>
+              </div>
             </div>
           </div>
           <div id="drawer" class="card" hidden></div>
@@ -551,6 +578,7 @@ export function mountToolbar() {
   </div>`;
 
   const panel = root.getElementById('panel');
+  const backdrop = root.getElementById('backdrop');
   const toggle = root.getElementById('toggle');
   const closeBtn = root.getElementById('closePanel');
   const dockBtn = root.getElementById('dockSide');
@@ -562,9 +590,15 @@ export function mountToolbar() {
     drawer.hidden = true;
   }
 
+  function syncBackdrop() {
+    const isCenter = root.getElementById('shell')?.dataset.side === 'center';
+    if (backdrop) backdrop.hidden = panel.hidden || !isCenter;
+  }
+
   function setOpen(open) {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
+    syncBackdrop();
     if (open) refreshToolbarStatus();
   }
 
@@ -606,16 +640,20 @@ export function mountToolbar() {
 
   toggle.onclick = () => setOpen(panel.hidden);
   closeBtn.onclick = () => setOpen(false);
+  backdrop.onclick = () => setOpen(false);
   root.getElementById('openSettings').onclick = () => openSettingsModal({
     onSaved: async () => {
       const s = await getSettings();
       applyDockSide(root, s.panelSide);
+      syncBackdrop();
       refreshToolbarStatus();
     }
   });
   dockBtn.onclick = async () => {
-    const next = root.getElementById('shell').dataset.side === 'right' ? 'left' : 'right';
+    const cur = root.getElementById('shell').dataset.side;
+    const next = cur === 'center' ? 'right' : cur === 'right' ? 'left' : 'center';
     applyDockSide(root, next);
+    syncBackdrop();
     await setSettings({ panelSide: next });
   };
 
@@ -639,8 +677,10 @@ export function mountToolbar() {
       const activeRoot = document.getElementById('speed30-helper-host')?.shadowRoot;
       const activePanel = activeRoot?.getElementById('panel');
       const activeToggle = activeRoot?.getElementById('toggle');
+      const activeBackdrop = activeRoot?.getElementById('backdrop');
       if (activePanel && !activePanel.hidden) {
         activePanel.hidden = true;
+        if (activeBackdrop) activeBackdrop.hidden = true;
         activeToggle?.setAttribute('aria-expanded', 'false');
       }
     });
@@ -917,6 +957,9 @@ export async function syncDockSide() {
   if (!root) return;
   const s = await getSettings();
   applyDockSide(root, s.panelSide);
+  const panel = root.getElementById('panel');
+  const backdrop = root.getElementById('backdrop');
+  if (backdrop && panel) backdrop.hidden = panel.hidden || root.getElementById('shell')?.dataset.side !== 'center';
 }
 
 export function setInlineBarMounted(mounted) {
@@ -929,9 +972,11 @@ export function togglePanel() {
   const root = document.getElementById('speed30-helper-host')?.shadowRoot;
   const panel = root?.getElementById('panel');
   const toggle = root?.getElementById('toggle');
+  const backdrop = root?.getElementById('backdrop');
   if (!panel) return;
   const nextOpen = panel.hidden;
   panel.hidden = !nextOpen;
+  if (backdrop) backdrop.hidden = !nextOpen || root.getElementById('shell')?.dataset.side !== 'center';
   toggle?.setAttribute('aria-expanded', String(nextOpen));
   if (nextOpen) refreshToolbarStatus();
 }
@@ -941,6 +986,8 @@ export async function openPanelTab(tab) {
   const root = document.getElementById('speed30-helper-host')?.shadowRoot;
   if (!root) return;
   root.getElementById('panel').hidden = false;
+  const backdrop = root.getElementById('backdrop');
+  if (backdrop) backdrop.hidden = root.getElementById('shell')?.dataset.side !== 'center';
   root.getElementById('toggle')?.setAttribute('aria-expanded', 'true');
   switchTab(root, tab);
   await refreshToolbarStatus();
@@ -956,6 +1003,8 @@ export async function openPanelForDocument(docId, { preview = false } = {}) {
     if (draftBox) draftBox.value = '';
   }
   root.getElementById('panel').hidden = false;
+  const backdrop = root.getElementById('backdrop');
+  if (backdrop) backdrop.hidden = root.getElementById('shell')?.dataset.side !== 'center';
   root.getElementById('toggle')?.setAttribute('aria-expanded', 'true');
   switchTab(root, 'list');
   await refreshToolbarStatus();
@@ -967,6 +1016,8 @@ export async function triggerToolbarAction(action) {
   const root = document.getElementById('speed30-helper-host')?.shadowRoot;
   if (!root) return;
   root.getElementById('panel').hidden = false;
+  const backdrop = root.getElementById('backdrop');
+  if (backdrop) backdrop.hidden = root.getElementById('shell')?.dataset.side !== 'center';
   root.getElementById('toggle')?.setAttribute('aria-expanded', 'true');
   if (['attachments', 'announcement', 'calendar', 'diagnostics'].includes(action)) {
     switchTab(root, 'tools');

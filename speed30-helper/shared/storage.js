@@ -8,7 +8,7 @@ const PENDING_DRAFT_TTL_MS = 30 * 60 * 1000;
 
 export const DEFAULT_SETTINGS = {
   role: '文書人員',
-  panelSide: 'right',
+  panelSide: 'center',
   aiEnabled: false,
   aiProtocol: 'ollama',
   aiEndpoint: 'http://127.0.0.1:11434',

@@ -106,7 +106,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
             <h3>基本與介面設定</h3>
             <div class="grid2">
               <div class="field"><label for="mRole">職務</label><select id="mRole"></select></div>
-              <div class="field"><label for="mSide">工作抽屜預設停靠位置</label><select id="mSide"><option value="right">畫面右側</option><option value="left">畫面左側</option></select></div>
+              <div class="field"><label for="mSide">工作面板預設顯示位置</label><select id="mSide"><option value="center">畫面中央大視窗（推薦）</option><option value="right">畫面右側抽屜</option><option value="left">畫面左側抽屜</option></select></div>
             </div>
             <div class="toolbar">
               <button type="button" class="primary" id="mSaveSettings">儲存設定並套用</button>
@@ -351,7 +351,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   ]);
   $('mRole').replaceChildren(...ROLES.map(r => new Option(r, r)));
   $('mRole').value = settings.role || '文書人員';
-  $('mSide').value = settings.panelSide === 'left' ? 'left' : 'right';
+  $('mSide').value = ['center', 'right', 'left'].includes(settings.panelSide) ? settings.panelSide : 'center';
   $('mAiEnabled').checked = !!settings.aiEnabled;
   $('mAiDetails').open = !!settings.aiEnabled;
   $('mAiProtocol').value = settings.aiProtocol || 'ollama';

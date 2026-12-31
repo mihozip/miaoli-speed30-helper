@@ -176,20 +176,23 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     await page.keyboard.press('Escape');
     await settingsModal.waitFor({ state: 'detached', timeout: 3000 });
 
-    // 直接點擊清單列內的「預擬辦」開啟抽屜並鎖定該案
+    // 直接點擊清單列內的「預擬辦」開啟正中央置中雙欄大視窗並鎖定該案
     await page.locator('.speed30-row-btn.primary').first().click();
     assert.equal(await host.locator('#panel').isVisible(), true);
+    assert.equal(await host.locator('#shell').getAttribute('data-side'), 'center');
     assert.match(await host.locator('#modeBadge').textContent(), /清單預擬辦/);
     assert.equal(await host.locator('#listItems .doc-card').count(), 2);
 
-    // 測試停靠左側／右側切換與 Esc 收合，再由內嵌工具條重新展開
+    // 測試置中 → 右側 → 左側 → 置中 切換與 Esc 收合，再由內嵌工具條重新展開
+    await host.locator('#dockSide').click();
+    assert.equal(await host.locator('#shell').getAttribute('data-side'), 'right');
     await host.locator('#dockSide').click();
     assert.equal(await host.locator('#shell').getAttribute('data-side'), 'left');
     await page.keyboard.press('Escape');
     assert.equal(await host.locator('#panel').isHidden(), true);
     await inlineBar.locator('[data-cmd="toggle"]').click();
     await host.locator('#dockSide').click();
-    assert.equal(await host.locator('#shell').getAttribute('data-side'), 'right');
+    assert.equal(await host.locator('#shell').getAttribute('data-side'), 'center');
 
     // 點擊「讀原站明細」讀取原站滑出明細內容
     await host.locator('#btnPreviewOriginal').click();
