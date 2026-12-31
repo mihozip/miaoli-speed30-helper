@@ -1,5 +1,6 @@
 import {ROLES, loadTemplates, saveTemplates, importTemplates, exportTemplates} from '../modules/templates/templates.js';
 import {assertLocalEndpoint} from '../modules/ai/provider.js';
+import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {isEditorPage, pageState} from './page-detector.js';
 import {getSettings, setSettings} from '../shared/storage.js';
@@ -174,10 +175,11 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
             <label class="check-row"><input id="mAutoUpdate" type="checkbox"> 自動提醒新版本（每日最多檢查一次 GitHub 公開版本號，不傳送公文資料）</label>
             <div class="toolbar">
               <button type="button" class="secondary" id="mCheckUpdate">檢查版本更新</button>
-              <button type="button" class="primary" id="mDownloadUpdate" hidden>下載新版安裝包（ZIP）</button>
+              <button type="button" class="primary" id="mDownloadUpdater">下載桌面更新小助手（建石虎捷徑）</button>
+              <button type="button" class="secondary" id="mDownloadUpdate" hidden>下載新版 ZIP</button>
               <button type="button" class="secondary" id="mOpenRelease" hidden>開啟更新頁面</button>
             </div>
-            <p class="status" id="mUpdateStatus" role="status">可隨時手動檢查，或保持勾選每日自動提醒。</p>
+            <p class="status" id="mUpdateStatus" role="status">下載桌面更新小助手並點兩下執行，可自動更新並於桌面建立苗栗石虎圖示捷徑。</p>
           </div>
 
           <details class="advanced" id="mAiDetails">
@@ -318,6 +320,11 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   }
   let mLatestDownload = '';
   let mLatestRelease = '';
+  let mLatestUpdater = UPDATER_DOWNLOAD_URL;
+  $('mDownloadUpdater').onclick = () => {
+    sendRuntime({ type: 'OPEN_RELEASE_URL', url: mLatestUpdater || UPDATER_DOWNLOAD_URL });
+    $('mUpdateStatus').textContent = '已開始下載 Miaoli-SPEED30-Updater.cmd！下載後點兩下執行（若 Windows 提醒請點「其他資訊 → 仍要執行」），即可自動更新並在桌面建立苗栗石虎「更新苗栗公文小助手」捷徑。';
+  };
   $('mCheckUpdate').onclick = async () => {
     const btn = $('mCheckUpdate');
     btn.disabled = true;
@@ -330,6 +337,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       if (!res?.ok || !info) throw Error(res?.error || '無法取得版本資訊');
       mLatestDownload = info.downloadUrl || '';
       mLatestRelease = info.releaseUrl || '';
+      if (info.updaterUrl) mLatestUpdater = info.updaterUrl;
       if (!info.ok) {
         $('mUpdateStatus').textContent = info.error || '檢查更新失敗。';
         $('mOpenRelease').textContent = '手動前往更新頁';
@@ -337,15 +345,15 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
         return;
       }
       if (info.hasUpdate) {
-        $('mUpdateStatus').textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！\n最省力更新：直接點兩下桌面「更新苗栗公文小助手」捷徑（3 秒自動更新免解壓）→ 到擴充功能頁點「重新載入 ↻」→ 公文頁按 F5 即完成（設定與範本全保留）。`;
+        $('mUpdateStatus').textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！\n最省力更新：點「下載桌面更新小助手」執行一次即自動更新並建桌面石虎捷徑（若已有桌面捷徑直接雙擊即可）→ 到擴充功能頁點「重新載入 ↻」→ 公文頁按 F5 完成。`;
         if (mLatestDownload) {
-          $('mDownloadUpdate').textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
+          $('mDownloadUpdate').textContent = `下載 v${info.latestVersion} ZIP`;
           $('mDownloadUpdate').hidden = false;
         }
         $('mOpenRelease').textContent = '查看更新說明';
         $('mOpenRelease').hidden = false;
       } else {
-        $('mUpdateStatus').textContent = `目前已是最新版本（v${info.currentVersion}），無需更新。`;
+        $('mUpdateStatus').textContent = `目前已是最新版本（v${info.currentVersion}）；若尚未建立桌面石虎更新捷徑，可點「下載桌面更新小助手」。`;
         $('mOpenRelease').textContent = '查看版本紀錄';
         $('mOpenRelease').hidden = false;
       }

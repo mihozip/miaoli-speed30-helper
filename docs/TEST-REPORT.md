@@ -137,3 +137,7 @@ npm test 共 13 項通過。清單翻頁維持待辦讀取且無工具列。Chro
 ## v1.3.0
 
 測試日期：2026-12-31。命令：`npm test`。結果：**19 項通過、0 失敗**。於 Playwright 未封裝擴充功能實測實機同款三欄結構（`div.header.priority-nav > ul.nav.nav-list`、`div.aside > .right-panel-wrapper`、`InsertOpinion0` 與右欄歷史 `擬：…` 意見＋左欄附件），驗證頂部原生接續 3 鍵、右欄 `data-dock="aside"` 就地嵌入（中間公文零元素插入）、自動偵測前手組長意見並切換 `前手已擬辦・如擬 ⇄`、點擊頂部「轉公告／日曆」帶入左欄附件，以及離開頁面時完整清除所有注入元素。
+
+## v1.3.1
+
+測試日期：2026-12-31。命令：`npm test`。結果：**19 項通過、0 失敗**。驗證 `parseReleasePayload()` 正確解析並白名單驗證 `Miaoli-SPEED30-Updater.cmd`（`updaterUrl`），且 Popup 與同頁「設定與範本」皆顯示「下載桌面更新小助手」按鈕、維持零新增權限。另以 Windows `cmd.exe` 實機通過 `Miaoli-SPEED30-Updater.cmd` 首次下載建立桌面石虎捷徑與已最新版免重複下載驗證。

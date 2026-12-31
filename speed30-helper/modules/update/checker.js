@@ -1,6 +1,7 @@
 export const GITHUB_REPO = 'mihozip/miaoli-speed30-helper';
 export const RELEASES_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
+export const UPDATER_DOWNLOAD_URL = `https://github.com/${GITHUB_REPO}/releases/latest/download/Miaoli-SPEED30-Updater.cmd`;
 export const ALLOWED_RELEASE_PREFIX = `https://github.com/${GITHUB_REPO}/`;
 
 export function normalizeVersion(raw) {
@@ -45,10 +46,14 @@ export function parseReleasePayload(payload, currentVersion) {
   const assets = Array.isArray(payload.assets) ? payload.assets : [];
   const zipAsset = assets.find(a => /^speed30-helper-miaoli-v.*\.zip$/i.test(String(a?.name || '')))
     || assets.find(a => /\.zip$/i.test(String(a?.name || '')));
+  const updaterAsset = assets.find(a => /^Miaoli-SPEED30-Updater\.cmd$/i.test(String(a?.name || '')))
+    || assets.find(a => /\.cmd$/i.test(String(a?.name || '')));
   const rawReleaseUrl = String(payload.html_url || RELEASES_PAGE_URL);
   const releaseUrl = isAllowedReleaseUrl(rawReleaseUrl) ? rawReleaseUrl : RELEASES_PAGE_URL;
   const rawDownloadUrl = String(zipAsset?.browser_download_url || '');
   const downloadUrl = isAllowedReleaseUrl(rawDownloadUrl) ? rawDownloadUrl : '';
+  const rawUpdaterUrl = String(updaterAsset?.browser_download_url || UPDATER_DOWNLOAD_URL);
+  const updaterUrl = isAllowedReleaseUrl(rawUpdaterUrl) ? rawUpdaterUrl : UPDATER_DOWNLOAD_URL;
 
   const notes = String(payload.body || '')
     .replace(/\r\n/g, '\n')
@@ -67,6 +72,7 @@ export function parseReleasePayload(payload, currentVersion) {
     title: String(payload.name || `v${latestVersion}`).slice(0, 120),
     releaseUrl,
     downloadUrl,
+    updaterUrl,
     downloadName: String(zipAsset?.name || `speed30-helper-miaoli-v${latestVersion}.zip`).slice(0, 80),
     publishedAt: String(payload.published_at || ''),
     notes

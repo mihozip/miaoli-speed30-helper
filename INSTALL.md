@@ -1,4 +1,4 @@
-# 安裝與更新說明（v1.3.0）
+# 安裝與更新說明（v1.3.1）
 
 > 開發者：**苗栗縣永貞國小彭智標開發**  
 > 完整圖文操作手冊 PDF（含 7 張操作畫面說明）：https://github.com/mihozip/miaoli-speed30-helper/releases/latest/download/SPEED30-Helper-Miaoli-Guide.pdf
@@ -16,7 +16,7 @@
 
 ## 方式二：手動下載 ZIP 安裝
 
-1. 前往 https://github.com/mihozip/miaoli-speed30-helper/releases/latest 下載 `speed30-helper-miaoli-v1.3.0.zip` 並解壓至固定資料夾（取得內含 `manifest.json` 的 `speed30-helper/` 目錄）。
+1. 前往 https://github.com/mihozip/miaoli-speed30-helper/releases/latest 下載 `speed30-helper-miaoli-v1.3.1.zip` 並解壓至固定資料夾（取得內含 `manifest.json` 的 `speed30-helper/` 目錄）。
 2. 於 Chrome 開啟 `chrome://extensions/`（Edge：`edge://extensions/`），啟用「開發人員模式」。
 3. 點「載入未封裝項目」，選擇 **`speed30-helper`** 目錄。
 4. 釘選「公文小助手」至瀏覽器工具列，在已授權登入的苗栗 SPEED30 頁面使用。

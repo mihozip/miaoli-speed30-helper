@@ -8,7 +8,7 @@ import {
 import {createProvider, LocalProvider} from '../modules/ai/provider.js';
 import {BASE, SCHOOLWEB_BASE} from '../shared/constants.js';
 import {SCHOOLWEB_PERMISSION_PATTERN, SCHOOLWEB_NEWS_URL, safeHttpUrl} from '../modules/announcement/schoolweb.js';
-import {checkLatestRelease, compareVersions, isAllowedReleaseUrl, RELEASES_PAGE_URL} from '../modules/update/checker.js';
+import {checkLatestRelease, compareVersions, isAllowedReleaseUrl, RELEASES_PAGE_URL, UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
 
 const SCHOOLWEB_SCRIPT_ID = 'miaoli-schoolweb-news';
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -50,6 +50,7 @@ async function runUpdateCheck({ force = false, notify = false } = {}) {
     latestVersion: result.latestVersion,
     hasUpdate: result.hasUpdate,
     downloadUrl: result.downloadUrl || '',
+    updaterUrl: result.updaterUrl || UPDATER_DOWNLOAD_URL,
     releaseUrl: result.releaseUrl || RELEASES_PAGE_URL,
     downloadName: result.downloadName || '',
     title: result.title || ''
@@ -295,7 +296,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
           && state.dismissedVersion !== state.latestVersion
         );
         await applyUpdateBadge({ ...state, hasUpdate }, currentVersion);
-        return { ok: true, result: { ...state, currentVersion, hasUpdate, autoUpdateNotice: settings.autoUpdateNotice !== false } };
+        return { ok: true, result: { ...state, updaterUrl: state.updaterUrl || UPDATER_DOWNLOAD_URL, currentVersion, hasUpdate, autoUpdateNotice: settings.autoUpdateNotice !== false } };
       }
       case 'DISMISS_UPDATE_NOTICE': {
         if (!isAllowedAiSender(sender)) throw Error('來源不符');

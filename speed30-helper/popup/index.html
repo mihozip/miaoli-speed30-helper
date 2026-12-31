@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>公文小助手</title><link rel="stylesheet" href="../assets/app.css"></head>
 <body class="popup">
-<header><h1>公文小助手</h1><small id="versionLine">苗栗縣學校版 v1.3.0｜苗栗縣永貞國小彭智標開發｜僅顯示目前可讀資料</small></header>
+<header><h1>公文小助手</h1><small id="versionLine">苗栗縣學校版 v1.3.1｜苗栗縣永貞國小彭智標開發｜僅顯示目前可讀資料</small></header>
 <main>
   <section class="card"><h2>目前可見公文</h2><div class="hero" id="todoCount">尚未支援</div><div id="lastUpdate" class="muted">尚無清單資料</div><div class="stats" id="stats"></div><button id="probe">背景讀取待辦</button><button id="refresh" class="secondary">重新整理</button><p id="probeStatus" role="status"></p></section>
   <section class="card"><h2>檢查紀錄</h2><div class="stats"><div>上午 08:00–12:00<br><strong id="morning">尚無紀錄</strong></div><div>下午 12:00–16:00<br><strong id="afternoon">尚無紀錄</strong></div></div><div id="log" class="muted"></div><button id="test" class="secondary">測試提醒通知</button></section>
@@ -11,10 +11,11 @@
     <h2>版本與更新</h2>
     <div class="toolbar">
       <button id="checkUpdate" class="secondary" type="button">檢查版本更新</button>
-      <button id="downloadUpdate" type="button" hidden>下載新版安裝包（ZIP）</button>
+      <button id="downloadUpdater" type="button">下載桌面更新小助手</button>
+      <button id="downloadUpdate" class="secondary" type="button" hidden>下載新版 ZIP</button>
       <button id="openRelease" class="secondary" type="button" hidden>開啟更新說明</button>
     </div>
-    <p id="updateStatus" class="muted" role="status">僅於手動點擊時查詢 GitHub 最新版號，不傳送任何公文資料。</p>
+    <p id="updateStatus" class="muted" role="status">下載桌面更新小助手並點兩下執行，即可自動更新並於桌面建立石虎圖示捷徑。</p>
   </section>
   <nav><a href="../options/index.html" target="_blank">個人設定與範本</a><a href="../converter/index.html" target="_blank">公文轉換預覽</a><a href="../archive/index.html" target="_blank">歸檔核對</a></nav>
 </main>

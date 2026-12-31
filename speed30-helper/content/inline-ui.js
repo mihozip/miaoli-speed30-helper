@@ -240,10 +240,16 @@ async function renderUpdateBanner(host) {
   const text = document.createElement('span');
   text.className = 'u-text';
   text.textContent = `發現公文小助手新版本 v${info.latestVersion}（目前 v${info.currentVersion}）`;
+  const updaterBtn = document.createElement('button');
+  updaterBtn.type = 'button';
+  updaterBtn.className = 'btn primary';
+  updaterBtn.textContent = '下載桌面更新小助手';
+  updaterBtn.title = '下載 Miaoli-SPEED30-Updater.cmd，點兩下自動更新並於桌面建立石虎圖示捷徑';
+  updaterBtn.onclick = () => sendRuntime({ type: 'OPEN_RELEASE_URL', url: info.updaterUrl || info.releaseUrl });
   const dlBtn = document.createElement('button');
   dlBtn.type = 'button';
-  dlBtn.className = 'btn primary';
-  dlBtn.textContent = info.downloadUrl ? `下載 v${info.latestVersion} 安裝包` : '前往更新頁';
+  dlBtn.className = 'btn';
+  dlBtn.textContent = info.downloadUrl ? `下載 ZIP` : '前往更新頁';
   dlBtn.onclick = () => sendRuntime({ type: 'OPEN_RELEASE_URL', url: info.downloadUrl || info.releaseUrl });
   const dismissBtn = document.createElement('button');
   dismissBtn.type = 'button';
@@ -254,7 +260,7 @@ async function renderUpdateBanner(host) {
     banner.hidden = true;
     banner.replaceChildren();
   };
-  banner.append(text, dlBtn, dismissBtn);
+  banner.append(text, updaterBtn, dlBtn, dismissBtn);
   banner.hidden = false;
 }
 

@@ -1,5 +1,6 @@
 import {deadlineStatus, parseDate} from '../shared/utils.js';
 import {classifyStatus} from '../adapters/miaoli-speed30/workflow.js';
+import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
 
 const el = id => document.getElementById(id);
 let items = [], filtered = [];
@@ -125,6 +126,7 @@ if (ver && el('versionLine')) {
 }
 let latestDownloadUrl = '';
 let latestReleaseUrl = '';
+let latestUpdaterUrl = UPDATER_DOWNLOAD_URL;
 function renderUpdateInfo(info, { silent = false } = {}) {
   const dlBtn = el('downloadUpdate');
   const relBtn = el('openRelease');
@@ -132,16 +134,17 @@ function renderUpdateInfo(info, { silent = false } = {}) {
   if (!info || !statusEl) return;
   latestReleaseUrl = info.releaseUrl || '';
   latestDownloadUrl = info.downloadUrl || '';
+  if (info.updaterUrl) latestUpdaterUrl = info.updaterUrl;
   if (info.hasUpdate && info.latestVersion) {
-    statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）。若已裝桌面捷徑，請直接點兩下桌面「更新苗栗公文小助手」（免解壓）；或下載新版 ZIP 覆蓋後於擴充功能頁點「重新載入 ↻」（設定與範本全保留）。`;
+    statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）。點「下載桌面更新小助手」執行一次即自動更新並於桌面建立石虎捷徑（之後直接點桌面捷徑即可，設定與範本全保留）。`;
     if (latestDownloadUrl) {
-      dlBtn.textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
+      dlBtn.textContent = `下載 v${info.latestVersion} ZIP`;
       dlBtn.hidden = false;
     }
     relBtn.textContent = '查看更新說明';
     relBtn.hidden = false;
   } else if (!silent) {
-    statusEl.textContent = `目前已是最新版本（v${info.currentVersion}），無需更新。`;
+    statusEl.textContent = `目前已是最新版本（v${info.currentVersion}）；如需於桌面建立石虎一鍵更新捷徑，可點「下載桌面更新小助手」。`;
     relBtn.textContent = '查看版本紀錄';
     relBtn.hidden = false;
   }
@@ -176,6 +179,12 @@ el('checkUpdate')?.addEventListener('click', async () => {
     relBtn.hidden = false;
   } finally {
     btn.disabled = false;
+  }
+});
+el('downloadUpdater')?.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'OPEN_RELEASE_URL', url: latestUpdaterUrl || UPDATER_DOWNLOAD_URL }).catch(() => {});
+  if (el('updateStatus')) {
+    el('updateStatus').textContent = '已開始下載 Miaoli-SPEED30-Updater.cmd；下載完成後點兩下執行，就會自動更新並於桌面建立石虎圖示「更新苗栗公文小助手」捷徑！';
   }
 });
 el('downloadUpdate')?.addEventListener('click', () => {

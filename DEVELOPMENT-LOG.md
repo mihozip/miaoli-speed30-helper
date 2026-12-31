@@ -1,5 +1,16 @@
 # 開發紀錄
 
+## v1.3.1 前端版本更新一鍵下載桌面更新小助手（建立石虎捷徑）（2026-12-31）
+
+依使用者回饋「程式中的版本更新是否也可建立桌面更新小助手」，在遵守 Chrome/Edge 瀏覽器安全沙盒（禁止擴充功能靜默寫入桌面並執行系統命令）的前提下，將前端更新體驗簡化至單次點擊下載：
+
+1. **版本檢查與桌面更新小助手直連整合（`modules/update/checker.js`、`background/service-worker.js`）**
+   - `parseReleasePayload` 同步解析並白名單驗證 Release Assets 中的 `Miaoli-SPEED30-Updater.cmd`（`updaterUrl`），零新增任何瀏覽器權限。
+2. **前端四入口同步新增「下載桌面更新小助手」按鈕（`popup/`、`content/settings-modal.js`、`options/`、`content/inline-ui.js`）**
+   - 老師無論在 Popup、同頁「設定與範本」、選項頁或清單頁新版綠色橫幅，皆可直接點 1 下下載 `Miaoli-SPEED30-Updater.cmd`，點兩下即自動更新並在桌面建立苗栗石虎油桐花 `.ico` 圖示捷徑「更新苗栗公文小助手」。
+3. **測試、PDF 手冊與發佈**
+   - `npm test` **19 項全過**；同步更新 8 頁圖文手冊 PDF（`v1.3.1`）、打包 `speed30-helper-miaoli-v1.3.1.zip` 與商店專用包 `store-assets/speed30-helper-miaoli-v1.3.1-store.zip`，發佈 GitHub Release `v1.3.1`（隨附 `Miaoli-SPEED30-Updater.cmd`、`miaoli-helper.ico` 與 `SPEED30-Helper-Miaoli-Guide.pdf`）。
+
 ## v1.3.0 公文編輯頁原廠原生風三欄無縫融合 UI 改版（2026-12-31）
 
 依使用者提供之實機 `畫面3.png` 與去識別化 Editor 診斷結構（`div.header.priority-nav > ul.nav.nav-list`、`div.aside > .right-panel-wrapper`、`div[data-speed-action="InsertOpinion0..4"]`），徹底重構 Editor 畫面整合方式：

@@ -77,7 +77,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.3.0');
+  assert.equal(m.version, '1.3.1');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(Object.keys(m.icons).sort(), ['128', '16', '32', '48']);
   for (const rel of Object.values(m.icons)) {
@@ -254,15 +254,22 @@ test('版本更新檢查：語意化版本比較、官方網址白名單與模�
     tag_name: 'v1.3.0',
     name: 'v1.3.0',
     html_url: 'https://github.com/mihozip/miaoli-speed30-helper/releases/tag/v1.3.0',
-    assets: [{
-      name: 'speed30-helper-miaoli-v1.3.0.zip',
-      browser_download_url: 'https://github.com/mihozip/miaoli-speed30-helper/releases/download/v1.3.0/speed30-helper-miaoli-v1.3.0.zip'
-    }],
+    assets: [
+      {
+        name: 'speed30-helper-miaoli-v1.3.0.zip',
+        browser_download_url: 'https://github.com/mihozip/miaoli-speed30-helper/releases/download/v1.3.0/speed30-helper-miaoli-v1.3.0.zip'
+      },
+      {
+        name: 'Miaoli-SPEED30-Updater.cmd',
+        browser_download_url: 'https://github.com/mihozip/miaoli-speed30-helper/releases/download/v1.3.0/Miaoli-SPEED30-Updater.cmd'
+      }
+    ],
     body: '更新重點測試'
   }, '1.2.1');
   assert.equal(parsedNew.hasUpdate, true);
   assert.equal(parsedNew.latestVersion, '1.3.0');
   assert.match(parsedNew.downloadUrl, /v1\.3\.0\.zip$/);
+  assert.match(parsedNew.updaterUrl, /Miaoli-SPEED30-Updater\.cmd$/);
 
   const upToDate = await checkLatestRelease({
     currentVersion: '1.2.1',

@@ -1,6 +1,7 @@
 import {ROLES, loadTemplates, saveTemplates, importTemplates, exportTemplates} from '../modules/templates/templates.js';
 import {assertLocalEndpoint} from '../modules/ai/provider.js';
 import {SCHOOLWEB_PERMISSION_PATTERN} from '../modules/announcement/schoolweb.js';
+import {UPDATER_DOWNLOAD_URL} from '../modules/update/checker.js';
 import {getSettings, setSettings, getLocalAiToken, setLocalAiToken} from '../shared/storage.js';
 
 const el = id => document.getElementById(id);
@@ -64,6 +65,13 @@ async function init() {
 
 let optDownloadUrl = '';
 let optReleaseUrl = '';
+let optUpdaterUrl = UPDATER_DOWNLOAD_URL;
+el('downloadUpdater')?.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'OPEN_RELEASE_URL', url: optUpdaterUrl || UPDATER_DOWNLOAD_URL }).catch(() => {});
+  if (el('updateStatus')) {
+    el('updateStatus').textContent = '已開始下載 Miaoli-SPEED30-Updater.cmd；下載後點兩下執行即可自動更新並在桌面建立苗栗石虎「更新苗栗公文小助手」捷徑！';
+  }
+});
 el('checkUpdate')?.addEventListener('click', async () => {
   const btn = el('checkUpdate');
   const dlBtn = el('downloadUpdate');
@@ -79,6 +87,7 @@ el('checkUpdate')?.addEventListener('click', async () => {
     if (!res?.ok || !info) throw Error(res?.error || '無法取得版本資訊');
     optDownloadUrl = info.downloadUrl || '';
     optReleaseUrl = info.releaseUrl || '';
+    if (info.updaterUrl) optUpdaterUrl = info.updaterUrl;
     if (!info.ok) {
       statusEl.textContent = info.error || '檢查更新失敗。';
       relBtn.textContent = '手動前往更新頁';
@@ -86,15 +95,15 @@ el('checkUpdate')?.addEventListener('click', async () => {
       return;
     }
     if (info.hasUpdate) {
-      statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！直接點兩下桌面「更新苗栗公文小助手」捷徑（或下載 ZIP 覆蓋），再到擴充功能頁點「重新載入 ↻」即完成。`;
+      statusEl.textContent = `發現新版本 v${info.latestVersion}（目前 v${info.currentVersion}）！點「下載桌面更新小助手」執行一次即自動更新並建桌面石虎捷徑，再到擴充功能頁點「重新載入 ↻」即完成。`;
       if (optDownloadUrl) {
-        dlBtn.textContent = `下載 v${info.latestVersion} 安裝包（ZIP）`;
+        dlBtn.textContent = `下載 v${info.latestVersion} ZIP`;
         dlBtn.hidden = false;
       }
       relBtn.textContent = '查看更新說明';
       relBtn.hidden = false;
     } else {
-      statusEl.textContent = `目前已是最新版本（v${info.currentVersion}），無需更新。`;
+      statusEl.textContent = `目前已是最新版本（v${info.currentVersion}）；若尚未建立桌面石虎更新捷徑，可點「下載桌面更新小助手」。`;
       relBtn.textContent = '查看版本紀錄';
       relBtn.hidden = false;
     }
