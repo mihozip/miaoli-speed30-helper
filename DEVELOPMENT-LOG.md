@@ -12,7 +12,8 @@
 
 **測試與發佈**
 - `npm test` **19 項全部通過、0 失敗**（新增多尺寸圖示檢核、模擬新版橫幅自動顯示與一鍵略過測試）。
-- 打包 `speed30-helper-miaoli-v1.2.2.zip`（本機解壓用）與 `store-assets/speed30-helper-miaoli-v1.2.2-store.zip`（Edge／Chrome 商店專用），並發佈 GitHub Release `v1.2.2`。
+- 於本機實際安裝 Ollama v0.40.26 與 **`gemma3:4b`** 模型並設定 `OLLAMA_ORIGINS=chrome-extension://*`，實機驗證本機連線、CORS 標頭與虛構公文推論；依實測結果強化 `modules/ai/provider.js` 為「受文學校端」立場提示詞（禁用「貴校／本府」來文機關口吻、設定低溫 `temperature: 0.25` 並自動去除 Markdown 粗體符號），重測兩份虛構公文皆產出乾淨道地之學校擬辦草稿。
+- 重新打包 `speed30-helper-miaoli-v1.2.2.zip`（本機解壓用）與 `store-assets/speed30-helper-miaoli-v1.2.2-store.zip`（Edge／Chrome 商店專用），並更新 GitHub Release `v1.2.2`。
 
 ## v1.2.1 前端版本更新檢查按鈕與 Windows 一鍵下載更新工具（2026-12-31）
 

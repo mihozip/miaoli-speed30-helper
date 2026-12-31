@@ -341,7 +341,7 @@ test('本機 AI Provider：拒絕外部雲端端點、強制去識別化與本�
     received.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
     res.setHeader('Content-Type', 'application/json');
     if (req.url === '/api/tags') return res.end(JSON.stringify({ models: [{ name: 'gemma3:4b' }] }));
-    if (req.url === '/api/chat') return res.end(JSON.stringify({ message: { content: '1. 擬依來文說明配合辦理。\n2. 擬公告周知全校教職員工。' } }));
+    if (req.url === '/api/chat') return res.end(JSON.stringify({ message: { content: '**1. 擬依來文說明配合辦理。**\n2. 擬公告周知本校教職員工。' } }));
     if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'local-qwen' }] }));
     if (req.url === '/v1/chat/completions') return res.end(JSON.stringify({ choices: [{ message: { content: '擬請教務處及資訊組會同研處。' } }] }));
     res.writeHead(404).end('{}');
@@ -358,9 +358,11 @@ test('本機 AI Provider：拒絕外部雲端端點、強制去識別化與本�
     assert.equal(res1.isDraft, true);
     assert.match(res1.label, /AI 建議草稿/);
     assert.match(res1.content, /擬依來文說明配合辦理/);
+    assert(!res1.content.includes('**'));
     const sentOllama = received.find(r => r.url === '/api/chat');
     assert(!sentOllama.body.includes('王小明'));
     assert(!sentOllama.body.includes('0912345678'));
+    assert(sentOllama.body.includes('受文學校端'));
 
     const openaiLocal = new LocalProvider(base, { protocol: 'openai-local', model: 'local-qwen', token: 'local-secret-123' });
     const conn2 = await openaiLocal.testConnection();

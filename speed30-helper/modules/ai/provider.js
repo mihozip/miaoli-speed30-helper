@@ -6,27 +6,27 @@ const REQUEST_TIMEOUT_MS = 30000;
 export const AI_TASKS = {
   opinion: {
     label: '擬辦意見建議',
-    instruction: '請以臺灣國民中小學行政公文用語，依承辦職務提出 2 至 3 種簡潔可選用的擬辦意見草稿（每則一句，句尾加句號），不可捏造未提供的日期、文號或法條。'
+    instruction: '你是「受文學校端」的承辦人，要寫給本校校長／主管核示的內部擬辦意見。請提出 2 至 3 則可直接填入公文系統的擬辦草稿（編號 1. 2. 3.，每則一至二句、句尾加句號，使用純文字，不要加 Markdown 星號或開場標題）。常用語氣範例：「擬依來文說明配合辦理，並於期限前完成填報後陳核。」「擬公告周知本校教職員工，文存查。」嚴禁使用「貴校」「本府」「請貴校」等來文機關口吻，也不可捏造未提供的日期、文號或法條。'
   },
   summary: {
     label: '公文摘要與待辦分析',
-    instruction: '請整理這份公文的重點摘要、待辦事項清單與重要期限提醒，僅依提供內容整理，未提供項目請註明「原函未載明」。'
+    instruction: '請以「受文學校端」立場整理這份來文的重點摘要、本校待辦事項清單與重要期限提醒（使用純文字條列，不要使用 Markdown 粗體符號），僅依提供內容整理，未提供項目請註明「原函未載明」。'
   },
   countersign: {
     label: '建議會辦處室',
-    instruction: '請依臺灣學校常見處室（教務處、學務處、總務處、輔導室、人事室、會計室）分析建議會辦處室與簡要理由，僅供人工參考。'
+    instruction: '請以「受文學校端」立場，依臺灣國中小常見處室（教務處、學務處、總務處、輔導室、人事室、會計室）列出建議會辦處室與簡要理由（使用純文字條列），僅供承辦人參考。'
   },
   announcement: {
     label: '轉校網公告草稿',
-    instruction: '請改寫為適合學校網站公告的繁體中文純文字草稿（含標題、對象、重點與期限），清楚易讀，不輸出 HTML 腳本。'
+    instruction: '請以「本校」立場改寫為適合學校網站最新消息的繁體中文純文字草稿（含公告標題、適用對象、重點說明與辦理期限，不要使用 Markdown 符號或 HTML 標籤，不要使用「貴校」「本府」等來文機關口吻）。'
   },
   line: {
     label: '轉 LINE 通知草稿',
-    instruction: '請整理為適合學校教職員 LINE 群組轉知的簡短重點通知草稿（控制在 180 字內）。'
+    instruction: '請以「本校承辦處室」口吻整理為適合校內教職員 LINE 群組轉知的簡短重點通知草稿（純文字、控制在 180 字內、不要用「貴校」）。'
   },
   approval: {
     label: '主管批示草稿',
-    instruction: '請提供 2 則簡潔的臺灣學校主管批示參考草稿（例如「如擬」、「請相關處室配合辦理」等），僅供主管參考。'
+    instruction: '請以「本校校長或單位主管」立場提供 2 則簡潔的臺灣學校公文批示參考草稿（例如「如擬。」「請相關處室配合依限辦理。」），使用純文字，僅供主管參考。'
   }
 };
 
@@ -83,8 +83,8 @@ export function buildPromptPayload({ task = 'opinion', role = '文書人員', su
   return {
     task,
     taskLabel: spec.label,
-    system: '你是臺灣各級學校行政文書輔助助手，請一律使用繁體中文與臺灣學校行政用語，只產出供人工核對之建議草稿。',
-    user: `${spec.instruction}\n\n以下為已去識別化之公文摘要：\n${redacted}`,
+    system: '你是臺灣國民中小學（受文學校端）的資深行政文書助手。請一律使用繁體中文與臺灣學校行政公文用語（以「本校」「擬請」「擬依限」「陳核」「存查」等學校內部立場撰寫），絕對不可扮演來文機關，也絕不可出現「貴校」「本府」「請貴校」等來文機關用語；一律輸出乾淨純文字，不要使用 Markdown 粗體星號（**）或標題符號（#），只產出供人工核對之建議草稿。',
+    user: `${spec.instruction}\n\n以下為已去識別化之來文摘要：\n${redacted}`,
     redactedPreview: redacted,
     redactedHits: hits
   };
@@ -162,6 +162,7 @@ export class LocalProvider {
       : {
         model: this.model,
         stream: false,
+        options: { temperature: 0.25 },
         messages: [
           { role: 'system', content: payload.system },
           { role: 'user', content: payload.user }
@@ -179,9 +180,10 @@ export class LocalProvider {
       });
       if (!res.ok) throw Error(`本機模型呼叫失敗（HTTP ${res.status}）`);
       const data = await res.json();
-      const content = isOpenAi
+      const rawContent = isOpenAi
         ? String(data?.choices?.[0]?.message?.content || '').trim()
         : String(data?.message?.content || data?.response || '').trim();
+      const content = rawContent.replace(/\*\*(.*?)\*\*/g, '$1').replace(/^#+\s*/gm, '').trim();
       if (!content) throw Error('本機模型未回傳有效文字內容');
       return {
         ok: true,
