@@ -49,3 +49,8 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 ## v1.0.10
 
 - `content/settings-modal.js` 擴充 `openWorkspaceModal()`，整合「個人設定」、「簽辦範本」、「公文轉換／ZIP（內嵌 `converter/index.html`）」、「歸檔核對（內嵌 `archive/index.html`）」四頁籤於單一同頁彈窗；`popup/popup.js` 與工具條／抽屜皆改為優先觸發同頁彈窗，開啟歸檔案件時自動關閉彈窗。
+
+## v1.1.0
+
+- 廢除重複的側邊／置中抽屜（`#speed30-helper-host`），改由 `content/inline-ui.js`（清單到期徽章＋3 鍵列；Editor 直接攤開推薦範本＋頁內預覽確認條與復原＋輕量下方動作區）搭配唯一同頁視窗 `content/settings-modal.js`（4 頁籤，進階 AI 與欄位診斷皆收合於 `<details>`）。
+- `adapters/miaoli-speed30/editor.js` 新增 `applyOpinionConfirmed()` 支援 `replace`／`append` 並回傳 `previous` 供一鍵復原，維持零自動送出。

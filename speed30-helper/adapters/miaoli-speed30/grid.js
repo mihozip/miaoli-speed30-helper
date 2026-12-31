@@ -128,7 +128,7 @@ function extractDocNumber(raw) {
 function cellOwnText(cell) {
   if (!cell) return '';
   const clone = cell.cloneNode(true);
-  clone.querySelectorAll?.('.speed30-row-actions').forEach(el => el.remove());
+  clone.querySelectorAll?.('.speed30-row-actions,.speed30-due-badge,.speed30-row-secret').forEach(el => el.remove());
   return text(clone.textContent);
 }
 

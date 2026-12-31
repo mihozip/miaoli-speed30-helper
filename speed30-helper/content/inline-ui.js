@@ -1,25 +1,49 @@
 import {getGrid, getGridRows, getGridColumnIndices, readGrid} from '../adapters/miaoli-speed30/grid.js';
+import {currentDocument, readAttachments} from '../adapters/miaoli-speed30/document.js';
+import {opinionField, opinionCandidatesInfo, editorEnvironment, getOpinion, applyOpinionConfirmed} from '../adapters/miaoli-speed30/editor.js';
+import {classifyStatus, inspectCountersign} from '../adapters/miaoli-speed30/workflow.js';
 import {isEditorPage} from './page-detector.js';
-import {getSettings} from '../shared/storage.js';
-import {openPanelForDocument, openPanelTab, triggerToolbarAction, togglePanel, setInlineBarMounted, refreshToolbarStatus, syncDockSide} from './toolbar.js';
 import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
+import {loadTemplates, saveTemplates, recommendTemplates} from '../modules/templates/templates.js';
+import {attachmentNames as rename} from '../modules/attachments/naming.js';
+import {AI_TASKS, buildPromptPayload} from '../modules/ai/provider.js';
+import {getSettings} from '../shared/storage.js';
+import {deadlineStatus} from '../shared/utils.js';
 
 const BAR_ID = 'speed30-inline-bar';
 const ROW_STYLE_ID = 'speed30-row-style';
+const COMMON_UNITS = ['教務處', '學務處', '總務處', '輔導室', '人事室', '會計室'];
+
+let openSubPanelKind = '';
+let lastEditorSignature = '';
+
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function sendRuntime(msg) {
+  try {
+    return await chrome.runtime.sendMessage(msg);
+  } catch {
+    return { ok: false, error: '無法連線至擴充功能背景服務' };
+  }
+}
 
 function ensureRowStyle() {
   if (document.getElementById(ROW_STYLE_ID)) return;
   const st = document.createElement('style');
   st.id = ROW_STYLE_ID;
   st.textContent = `
-    .speed30-row-actions{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:6px;vertical-align:middle}
-    .speed30-row-cell{white-space:normal !important;overflow:visible !important}
-    .speed30-row-btn{font:600 12px/1.3 'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;padding:2px 8px;border-radius:4px;border:1px solid #c5d7ea;background:#fff;color:#2c4f85;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}
-    .speed30-row-btn:hover{background:#edf4fc;border-color:#2c4f85}
-    .speed30-row-btn.primary{background:#2c4f85;border-color:#2c4f85;color:#fff}
-    .speed30-row-btn.primary:hover{background:#223f6b}
-    .speed30-row-btn:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
-    .speed30-row-secret{display:inline-block;font:600 11.5px/1.3 'Microsoft JhengHei',sans-serif;padding:2px 7px;border-radius:4px;background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db}
+    .speed30-due-badge{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font:700 11px/1.3 'Microsoft JhengHei',sans-serif;vertical-align:middle;white-space:nowrap}
+    .speed30-due-badge.overdue{background:#fde2e1;color:#9b1c1c;border:1px solid #f8b4b4}
+    .speed30-due-badge.today{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}
+    .speed30-due-badge.soon{background:#fef3c7;color:#854d0e;border:1px solid #fcd34d}
+    .speed30-row-secret{display:inline-block;margin-left:6px;font:600 11px/1.3 'Microsoft JhengHei',sans-serif;padding:1px 6px;border-radius:4px;background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db;vertical-align:middle}
   `;
   (document.head || document.documentElement).append(st);
 }
@@ -42,132 +66,69 @@ function findInlineAnchor(isEditor) {
   return document.querySelector('[data-speed-funcid="ToDoCaseHandling"]') || null;
 }
 
-function openExtensionPage(page) {
-  chrome.runtime.sendMessage({ type: 'OPEN_EXTENSION_PAGE', page }).catch(() => {});
-}
-
-function buildInlineBar(mode, docCount) {
+function createBarHost(mode) {
   const host = document.createElement('div');
   host.id = BAR_ID;
   host.dataset.mode = mode;
   host.style.cssText = 'display:block;width:100%;margin:6px 0;box-sizing:border-box';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-    :host{display:block;font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif}
-    .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;background:#ffffff;border:1px solid #d4e2f0;border-radius:6px;box-shadow:0 1px 2px rgba(44,79,133,.06)}
-    .brand{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;border:0;background:#2c4f85;color:#fff;font:700 12.5px/1.3 inherit;cursor:pointer;white-space:nowrap}
-    .brand:hover{background:#223f6b}
+    :host{display:block;font-family:'Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif;color:#14283b}
+    *{box-sizing:border-box}
+    .wrap{background:#ffffff;border:1px solid #d4e2f0;border-radius:6px;box-shadow:0 1px 2px rgba(44,79,133,.06);overflow:hidden}
+    .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px}
+    .tag-title{font-size:12px;font-weight:700;color:#2c4f85;padding:3px 8px;background:#edf4fc;border-radius:999px;white-space:nowrap}
     .btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;border:1px solid #cddceb;background:#fff;color:#2c4f85;font:600 12.5px/1.3 inherit;cursor:pointer;white-space:nowrap}
-    .btn[hidden]{display:none}
     .btn:hover{background:#edf4fc;border-color:#2c4f85}
-    .btn:focus-visible,.brand:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
-    .count{background:#1885e6;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700;margin-left:2px}
+    .btn.primary{background:#2c4f85;border-color:#2c4f85;color:#fff}
+    .btn.primary:hover{background:#223f6b}
+    .btn.rec{background:#eef5ff;border-color:#2c4f85;color:#1e3a6d}
+    .btn.warn{background:#fff8eb;border-color:#e5a93c;color:#7a4b00}
+    .btn[hidden]{display:none}
+    .btn:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #edaa38;outline-offset:1px}
+    .sep{width:1px;height:18px;background:#d4e2f0;margin:0 2px}
+    .count{background:#1885e6;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:700}
+    .count.urgent{background:#dc2626}
     .spacer{flex:1}
-    .hint{font-size:11.5px;color:#5a7490;white-space:nowrap}
+    .hint{font-size:12px;color:#4a6785;white-space:nowrap}
+    .status-pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:#f3f4f6;color:#4b5563;white-space:nowrap}
+    .status-pill.warn{background:#fef3c7;color:#92400e}
+    select{padding:3px 7px;border:1px solid #bfd2e6;border-radius:4px;font:inherit;font-size:12px;color:#244476;background:#fff}
+    #confirmStrip{padding:8px 12px;background:#f4f8fd;border-top:1px solid #d4e2f0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px}
+    #confirmStrip.has-existing{background:#fffbeb;border-top-color:#f6d379}
+    #confirmStrip.done{background:#f0fdf4;border-top-color:#bbf7d0}
+    #confirmStrip[hidden]{display:none}
+    .strip-text{flex:1;min-width:220px;line-height:1.45;white-space:pre-wrap;color:#14283b}
+    .strip-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    #subPanel{padding:10px 12px;background:#f8fbff;border-top:1px solid #d4e2f0;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+    #subPanel[hidden]{display:none}
+    .tpl-grid{display:flex;flex-wrap:wrap;gap:6px}
+    .meta{margin:0;color:#3b576d;line-height:1.5;white-space:pre-wrap}
+    textarea{width:100%;min-height:70px;padding:7px 9px;border:1px solid #bfd2e6;border-radius:6px;font:inherit;font-size:12.5px;background:#fff;color:#14283b;resize:vertical}
     @media(prefers-color-scheme:dark){
-      .bar{background:#1b2938;border-color:#354d66}
+      .wrap{background:#1b2938;border-color:#354d66;color:#eef4f8}
+      .tag-title{background:#243a52;color:#cfe2f7}
       .btn{background:#233548;border-color:#3d5875;color:#dce9f7}
       .btn:hover{background:#2d445c}
-      .hint{color:#9ab2ca}
+      .btn.rec{background:#264263;border-color:#5f8cc2;color:#fff}
+      .sep{background:#354d66}
+      .hint,.meta{color:#a8bfd6}
+      select,textarea{background:#101923;color:#eef4f8;border-color:#445e78}
+      #confirmStrip,#subPanel{background:#162230;border-top-color:#354d66}
+      #confirmStrip.has-existing{background:#2c2413;border-top-color:#8a6a1f}
+      #confirmStrip.done{background:#14291d;border-top-color:#266341}
+      .strip-text{color:#eef4f8}
     }
   </style>
-  <div class="bar" role="toolbar" aria-label="SPEED30 公文小助手內嵌工具列">
-    <button type="button" class="brand" data-cmd="toggle">公文小助手</button>
-    <div id="btns" style="display:contents"></div>
-    <span class="spacer"></span>
-    <span class="hint">人工確認輔助｜不自動送出</span>
+  <div class="wrap">
+    <div class="bar" id="bar" role="toolbar" aria-label="SPEED30 公文小助手工具列"></div>
+    <div id="confirmStrip" hidden role="status"></div>
+    <div id="subPanel" hidden></div>
   </div>`;
-
-  const btns = root.getElementById('btns');
-  const addBtn = (label, cmd, badge = '') => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn';
-    btn.dataset.cmd = cmd;
-    btn.textContent = label;
-    if (badge !== '') {
-      const span = document.createElement('span');
-      span.className = 'count';
-      span.textContent = String(badge);
-      btn.append(span);
-    }
-    btns.append(btn);
-  };
-
-  if (mode === 'editor') {
-    addBtn('快速擬辦', 'action:quick');
-    addBtn('常用範本', 'action:templates');
-    addBtn('會辦核對', 'action:countersign');
-    addBtn('附件整理', 'action:attachments');
-    addBtn('轉公告／日曆', 'action:announcement');
-    addBtn('本機 AI 建議', 'action:ai');
-    addBtn('欄位診斷', 'action:diagnostics');
-    addBtn('設定與範本', 'settings');
-    addBtn('展開完整面板', 'tab:sign');
-    const aiBtn = root.querySelector('button[data-cmd="action:ai"]');
-    if (aiBtn) aiBtn.hidden = true;
-    getSettings().then(s => { if (aiBtn) aiBtn.hidden = !s.aiEnabled; }).catch(() => {});
-  } else {
-    addBtn('清單預擬辦', 'tab:list', docCount);
-    addBtn('公文轉換／ZIP', 'modal:converter');
-    addBtn('歸檔核對', 'modal:archive');
-    addBtn('欄位診斷', 'action:diagnostics');
-    addBtn('設定與範本', 'modal:general');
-  }
-
-  root.querySelector('.bar').addEventListener('click', e => {
-    const btn = e.target?.closest?.('button[data-cmd]');
-    const cmd = btn?.dataset?.cmd;
-    if (!cmd) return;
-    if (cmd === 'toggle') { togglePanel(); return; }
-    if (cmd === 'settings' || cmd.startsWith('modal:')) {
-      const targetTab = cmd === 'settings' ? 'general' : cmd.slice(6);
-      openWorkspaceModal({ tab: targetTab, onSaved: async () => { await syncDockSide(); syncInlineUI(); refreshToolbarStatus(); } });
-      return;
-    }
-    if (cmd.startsWith('tab:')) { openPanelTab(cmd.slice(4)); return; }
-    if (cmd.startsWith('action:')) { triggerToolbarAction(cmd.slice(7)); }
-  });
-
   return host;
 }
 
-export function syncInlineUI() {
-  if (window !== top) return false;
-  const isEditor = isEditorPage();
-  const mode = isEditor ? 'editor' : 'list';
-  const anchor = findInlineAnchor(isEditor);
-  const existing = document.getElementById(BAR_ID);
-
-  if (!anchor || !anchor.parentElement) {
-    existing?.remove();
-    setInlineBarMounted(false);
-    return false;
-  }
-
-  const docs = isEditor ? [] : (readGrid() || []);
-  if (!existing || existing.dataset.mode !== mode) {
-    existing?.remove();
-    const bar = buildInlineBar(mode, docs.length);
-    if (isEditor && (anchor.matches('main') || anchor === document.body.firstElementChild)) {
-      anchor.prepend(bar);
-    } else {
-      anchor.parentElement.insertBefore(bar, anchor);
-    }
-  } else if (mode === 'list') {
-    const countBadge = existing.shadowRoot?.querySelector('.count');
-    if (countBadge) countBadge.textContent = String(docs.length);
-  } else if (mode === 'editor') {
-    const aiBtn = existing.shadowRoot?.querySelector('button[data-cmd="action:ai"]');
-    if (aiBtn) getSettings().then(s => { aiBtn.hidden = !s.aiEnabled; }).catch(() => {});
-  }
-
-  if (!isEditor) syncRowButtons(docs);
-  setInlineBarMounted(true);
-  return true;
-}
-
-function syncRowButtons(docs) {
+function decorateListRows(docs) {
   const grid = getGrid();
   if (!grid || !docs?.length) return;
   ensureRowStyle();
@@ -178,56 +139,495 @@ function syncRowButtons(docs) {
   rows.forEach(({ cells }, i) => {
     const doc = docs[i];
     if (!doc) return;
-    const targetCell = (idx.number >= 0 && cells[idx.number]) || (idx.subject >= 0 && cells[idx.subject]);
-    if (!targetCell) return;
-    targetCell.classList.add('speed30-row-cell');
 
-    const existing = targetCell.querySelector('.speed30-row-actions');
-    if (existing && existing.dataset.speed30DocId === doc.id) return;
-    existing?.remove();
-
-    const wrap = document.createElement('div');
-    wrap.className = 'speed30-row-actions';
-    wrap.dataset.speed30DocId = doc.id;
-
-    if (doc.restricted) {
-      const badge = document.createElement('span');
-      badge.className = 'speed30-row-secret';
-      badge.textContent = '密件（不自動擷取）';
-      wrap.append(badge);
-    } else {
-      const draftBtn = document.createElement('button');
-      draftBtn.type = 'button';
-      draftBtn.className = 'speed30-row-btn primary';
-      draftBtn.textContent = '預擬辦';
-      draftBtn.title = '於工作面板預選範本並編輯本案擬辦草稿';
-      draftBtn.onclick = e => {
-        e.preventDefault();
-        e.stopPropagation();
-        openPanelForDocument(doc.id, { preview: false });
-      };
-
-      const previewBtn = document.createElement('button');
-      previewBtn.type = 'button';
-      previewBtn.className = 'speed30-row-btn';
-      previewBtn.textContent = '讀明細';
-      previewBtn.title = '嘗試開啟原站明細並於面板檢視摘要';
-      previewBtn.onclick = e => {
-        e.preventDefault();
-        e.stopPropagation();
-        openPanelForDocument(doc.id, { preview: true });
-      };
-      wrap.append(draftBtn, previewBtn);
+    // 1. 直接在原站「限辦日期」格加上低干擾到期徽章（逾期／今日／三日內）
+    if (idx.deadline >= 0 && cells[idx.deadline]) {
+      const cell = cells[idx.deadline];
+      const existing = cell.querySelector('.speed30-due-badge');
+      const dl = deadlineStatus(doc.deadline);
+      if (['overdue', 'today', 'soon'].includes(dl.code)) {
+        const shortLabel = dl.code === 'soon' ? '三日內' : dl.label;
+        if (!existing || existing.textContent !== shortLabel) {
+          existing?.remove();
+          const badge = document.createElement('span');
+          badge.className = `speed30-due-badge ${dl.code}`;
+          badge.textContent = shortLabel;
+          cell.append(badge);
+        }
+      } else {
+        existing?.remove();
+      }
     }
-    targetCell.append(wrap);
+
+    // 2. 密件列在文號旁顯示柔和唯讀「密件」標記
+    if (doc.restricted) {
+      const targetCell = (idx.number >= 0 && cells[idx.number]) || (idx.subject >= 0 && cells[idx.subject]);
+      if (targetCell && !targetCell.querySelector('.speed30-row-secret')) {
+        const badge = document.createElement('span');
+        badge.className = 'speed30-row-secret';
+        badge.textContent = '密件';
+        targetCell.append(badge);
+      }
+    }
   });
+}
+
+function renderListBar(host, docs) {
+  const root = host.shadowRoot;
+  const bar = root.getElementById('bar');
+  const archiveCount = docs.filter(d => classifyStatus(d.status, d.decision) === 'archive').length;
+  const urgentCount = docs.filter(d => ['overdue', 'today', 'soon'].includes(deadlineStatus(d.deadline).code)).length;
+
+  bar.replaceChildren();
+
+  const makeBtn = (label, tab, badgeCount = 0) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn';
+    btn.dataset.cmd = `modal:${tab}`;
+    btn.textContent = label;
+    if (badgeCount > 0) {
+      const span = document.createElement('span');
+      span.className = 'count';
+      span.textContent = String(badgeCount);
+      btn.append(span);
+    }
+    btn.onclick = () => openWorkspaceModal({ tab, onSaved: () => syncInlineUI() });
+    return btn;
+  };
+
+  bar.append(
+    makeBtn('轉公告／整理ZIP', 'converter'),
+    makeBtn('待歸檔核對', 'archive', archiveCount),
+    makeBtn('設定與範本', 'general')
+  );
+
+  const spacer = document.createElement('span');
+  spacer.className = 'spacer';
+  const hint = document.createElement('span');
+  hint.className = 'hint';
+  hint.textContent = docs.length
+    ? `本頁 ${docs.length} 筆${urgentCount ? `｜急件 ${urgentCount} 筆` : ''}`
+    : '公文小助手就緒';
+  bar.append(spacer, hint);
+}
+
+async function renderEditorBar(host) {
+  const root = host.shadowRoot;
+  const bar = root.getElementById('bar');
+  const strip = root.getElementById('confirmStrip');
+  const subPanel = root.getElementById('subPanel');
+
+  const doc = currentDocument();
+  const env = editorEnvironment();
+  const candidates = opinionCandidatesInfo();
+  const settings = await getSettings();
+  const allTemplates = await loadTemplates();
+  const recommended = recommendTemplates(doc.restricted ? '' : doc.subject, allTemplates, settings.role);
+
+  const sig = JSON.stringify({
+    subject: doc.subject,
+    restricted: doc.restricted,
+    decided: env.decided,
+    readOnly: env.readOnly,
+    role: settings.role,
+    aiEnabled: settings.aiEnabled,
+    candidates: candidates.map(c => `${c.kind}:${c.frameDepth}`),
+    topIds: recommended.slice(0, 5).map(t => t.id)
+  });
+  if (sig === lastEditorSignature && bar.childElementCount > 0) return;
+  lastEditorSignature = sig;
+
+  let selectedCandidateIdx = 0;
+  const getTarget = () => {
+    const live = opinionCandidatesInfo();
+    if (!live.length) return null;
+    if (live[selectedCandidateIdx]) return live[selectedCandidateIdx];
+    const uniq = opinionField();
+    return uniq ? (live.find(c => c.field === uniq) || live[0]) : live[0];
+  };
+
+  function closeStrip() {
+    strip.hidden = true;
+    strip.className = '';
+    strip.replaceChildren();
+  }
+
+  function closeSubPanel() {
+    openSubPanelKind = '';
+    subPanel.hidden = true;
+    subPanel.replaceChildren();
+  }
+
+  function showStripMessage(text, cls = '', extraButtons = []) {
+    strip.className = cls;
+    strip.replaceChildren();
+    const span = document.createElement('div');
+    span.className = 'strip-text';
+    span.textContent = text;
+    const actions = document.createElement('div');
+    actions.className = 'strip-actions';
+    for (const b of extraButtons) actions.append(b);
+    strip.append(span, actions);
+    strip.hidden = false;
+  }
+
+  function makeStripBtn(label, cls, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `btn ${cls}`.trim();
+    b.textContent = label;
+    b.onclick = onClick;
+    return b;
+  }
+
+  // 頁內預覽確認填入（淘汰原生 window.confirm 兩連跳，並提供 1 鍵復原！）
+  function promptFillTemplate(tpl) {
+    closeSubPanel();
+    const target = getTarget();
+    if (!target) {
+      showStripMessage('目前畫面找不到可編輯的擬辦欄位（請先進入可簽辦狀態，或在「設定 → 問題回報」複製欄位診斷）。', 'has-existing', [
+        makeStripBtn('關閉', '', closeStrip)
+      ]);
+      return;
+    }
+    if (env.decided) {
+      showStripMessage('公文已決行，不執行填入。', 'has-existing', [makeStripBtn('關閉', '', closeStrip)]);
+      return;
+    }
+    if (env.readOnly) {
+      showStripMessage('目前為唯讀畫面，不執行填入。', 'has-existing', [makeStripBtn('關閉', '', closeStrip)]);
+      return;
+    }
+
+    const existing = getOpinion(target.field, { mode: target.mode }).trim();
+    const executeFill = async strategy => {
+      const res = applyOpinionConfirmed(target.field, tpl.content, { mode: target.mode, strategy });
+      if (!res.ok) {
+        showStripMessage(res.reason || '無法填入擬辦草稿。', 'has-existing', [makeStripBtn('關閉', '', closeStrip)]);
+        return;
+      }
+      if (tpl.id) {
+        const latest = await loadTemplates();
+        const found = latest.find(x => x.id === tpl.id);
+        if (found) {
+          found.useCount = (found.useCount || 0) + 1;
+          await saveTemplates(latest);
+        }
+      }
+      const refParts = [
+        tpl.classification && `分類號 ${tpl.classification}`,
+        tpl.caseNumber && `案次 ${tpl.caseNumber}`,
+        tpl.approvalLevel && `決行 ${tpl.approvalLevel}`,
+        tpl.countersign?.length && `建議會辦：${tpl.countersign.join('、')}`
+      ].filter(Boolean);
+      const doneMsg = `✓ 已填入「${target.label}」（尚未存檔／傳送，請人工確認）${refParts.length ? `\n對照提示：${refParts.join('｜')}` : ''}`;
+      const buttons = [];
+      if (res.mode !== 'jdoc') {
+        buttons.push(makeStripBtn('↩ 復原', 'warn', () => {
+          applyOpinionConfirmed(target.field, res.previous || '', { mode: target.mode, strategy: 'replace' });
+          showStripMessage('已復原為填入前內容。', '', [makeStripBtn('關閉', '', closeStrip)]);
+        }));
+      }
+      buttons.push(makeStripBtn('關閉', '', closeStrip));
+      showStripMessage(doneMsg, 'done', buttons);
+    };
+
+    if (existing) {
+      showStripMessage(
+        `「${target.label}」已有內容，請選擇如何填入「${tpl.content}」：`,
+        'has-existing',
+        [
+          makeStripBtn('附加在後面', 'primary', () => executeFill('append')),
+          makeStripBtn('覆蓋原文', 'warn', () => executeFill('replace')),
+          makeStripBtn('取消', '', closeStrip)
+        ]
+      );
+    } else {
+      showStripMessage(
+        `預覽填入「${target.label}」：${tpl.content}`,
+        '',
+        [
+          makeStripBtn('確認填入', 'primary', () => executeFill('replace')),
+          makeStripBtn('取消', '', closeStrip)
+        ]
+      );
+    }
+  }
+
+  function toggleSubPanel(kind, renderFn) {
+    if (openSubPanelKind === kind && !subPanel.hidden) {
+      closeSubPanel();
+      return;
+    }
+    openSubPanelKind = kind;
+    subPanel.replaceChildren();
+    renderFn(subPanel);
+    subPanel.hidden = false;
+  }
+
+  bar.replaceChildren();
+
+  if (doc.restricted) {
+    const pill = document.createElement('span');
+    pill.className = 'status-pill warn';
+    pill.textContent = '密件／限閱（不自動擷取或套用）';
+    bar.append(pill);
+  } else if (env.decided || env.readOnly) {
+    const pill = document.createElement('span');
+    pill.className = 'status-pill';
+    pill.textContent = env.decided ? '公文已決行（唯讀）' : '唯讀畫面';
+    bar.append(pill);
+  } else {
+    // 直接攤開最推薦與常用的 4 顆範本按鈕（1 下直接預覽填入！）
+    const topTemplates = recommended.slice(0, 4);
+    topTemplates.forEach((tpl, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = tpl.score >= 10 || i === 0 ? 'btn rec' : 'btn';
+      btn.dataset.tplId = tpl.id;
+      btn.textContent = tpl.score >= 10 ? `★ ${tpl.name}` : tpl.name;
+      btn.title = tpl.content;
+      btn.onclick = () => promptFillTemplate(tpl);
+      bar.append(btn);
+    });
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'btn';
+    moreBtn.dataset.cmd = 'more-templates';
+    moreBtn.textContent = '更多範本 ▾';
+    moreBtn.onclick = () => toggleSubPanel('templates', box => {
+      const grid = document.createElement('div');
+      grid.className = 'tpl-grid';
+      for (const tpl of recommended.slice(0, 18)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = tpl.score >= 10 ? 'btn rec' : 'btn';
+        b.textContent = `${tpl.favorite ? '★ ' : ''}${tpl.name}`;
+        b.title = tpl.content;
+        b.onclick = () => promptFillTemplate(tpl);
+        grid.append(b);
+      }
+      box.append(grid);
+    });
+    bar.append(moreBtn);
+  }
+
+  const sep = document.createElement('span');
+  sep.className = 'sep';
+  bar.append(sep);
+
+  // 輔助工具：會辦、附件、轉公告、本機 AI（僅啟用時顯示）、設定
+  const csBtn = document.createElement('button');
+  csBtn.type = 'button';
+  csBtn.className = 'btn';
+  csBtn.dataset.cmd = 'countersign';
+  csBtn.textContent = '會辦';
+  csBtn.onclick = () => toggleSubPanel('countersign', box => {
+    const info = inspectCountersign();
+    const suggested = [...new Set(recommended.slice(0, 3).flatMap(t => t.countersign || []).filter(Boolean))];
+    const units = suggested.length ? suggested : COMMON_UNITS;
+    const p = document.createElement('p');
+    p.className = 'meta';
+    p.textContent = [
+      info.message,
+      info.selectedUnits.length ? `目前已選對象：${info.selectedUnits.join('、')}` : '',
+      suggested.length ? `範本建議會辦：${suggested.join('、')}` : `常見處室參考：${COMMON_UNITS.join('、')}`
+    ].filter(Boolean).join('\n');
+    const cp = document.createElement('button');
+    cp.type = 'button';
+    cp.className = 'btn';
+    cp.textContent = '複製建議會辦處室';
+    cp.onclick = async () => {
+      const ok = await copyText(units.join('、'));
+      showStripMessage(ok ? '已複製建議會辦處室；請於 SPEED30 原站人工選取並送出。' : '無法存取剪貼簿。', ok ? 'done' : '', [makeStripBtn('關閉', '', closeStrip)]);
+    };
+    box.append(p, cp);
+  });
+
+  const attBtn = document.createElement('button');
+  attBtn.type = 'button';
+  attBtn.className = 'btn';
+  attBtn.dataset.cmd = 'attachments';
+  attBtn.textContent = '附件';
+  attBtn.onclick = () => toggleSubPanel('attachments', box => {
+    if (doc.restricted) {
+      const p = document.createElement('p');
+      p.className = 'meta';
+      p.textContent = '密件不自動處理附件資訊。';
+      box.append(p);
+      return;
+    }
+    const rawItems = readAttachments();
+    const ready = rawItems.filter(x => !x.pending);
+    const p = document.createElement('p');
+    p.className = 'meta';
+    if (!ready.length) {
+      p.textContent = '目前畫面未偵測到附件清單；請先展開原站附件區，或至「轉公告／整理ZIP」處理本機檔案。';
+      box.append(p);
+      return;
+    }
+    const list = rename(ready.map(x => x.name), { date: doc.issuedDate || doc.deadline, agency: doc.agency, number: doc.number, subject: doc.subject });
+    p.textContent = ready.map((item, i) => `${i + 1}. [${item.kind}] ${item.name} → ${list[i]}`).join('\n');
+    const cp = document.createElement('button');
+    cp.type = 'button';
+    cp.className = 'btn';
+    cp.textContent = '複製建議檔名';
+    cp.onclick = async () => {
+      const ok = await copyText(list.join('\n'));
+      showStripMessage(ok ? `已複製 ${list.length} 筆建議檔名（原站附件未變更）。` : '無法存取剪貼簿。', ok ? 'done' : '', [makeStripBtn('關閉', '', closeStrip)]);
+    };
+    box.append(p, cp);
+  });
+
+  const convBtn = document.createElement('button');
+  convBtn.type = 'button';
+  convBtn.className = 'btn';
+  convBtn.dataset.cmd = 'announcement';
+  convBtn.textContent = '轉公告／日曆';
+  convBtn.onclick = async () => {
+    if (doc.restricted) {
+      showStripMessage('偵測到密件或限閱標記，已停止轉出草稿。', 'has-existing', [makeStripBtn('關閉', '', closeStrip)]);
+      return;
+    }
+    const attachments = readAttachments().filter(x => !x.pending).map(x => x.name);
+    await openWorkspaceModal({
+      tab: 'converter',
+      draft: {
+        subject: doc.subject || '',
+        agency: doc.agency || '',
+        number: doc.number || '',
+        issuedDate: doc.issuedDate || '',
+        deadline: doc.deadline || '',
+        attachments
+      },
+      onSaved: () => { lastEditorSignature = ''; syncInlineUI(); }
+    });
+  };
+
+  bar.append(csBtn, attBtn, convBtn);
+
+  // 僅在已手動啟用本機 AI 時顯示
+  if (settings.aiEnabled && !doc.restricted) {
+    const aiBtn = document.createElement('button');
+    aiBtn.type = 'button';
+    aiBtn.className = 'btn';
+    aiBtn.dataset.cmd = 'ai';
+    aiBtn.textContent = '本機 AI';
+    aiBtn.onclick = () => toggleSubPanel('ai', box => {
+      const taskSelect = document.createElement('select');
+      for (const [k, v] of Object.entries(AI_TASKS)) taskSelect.append(new Option(v.label, k));
+      const preview = document.createElement('textarea');
+      preview.readOnly = true;
+      const hint = document.createElement('p');
+      hint.className = 'meta';
+      const refreshPreview = () => {
+        const built = buildPromptPayload({ task: taskSelect.value, role: settings.role, subject: doc.subject, agency: doc.agency, deadline: doc.deadline, body: doc.body });
+        preview.value = built.redactedPreview || '（未擷取到公文文字）';
+        hint.textContent = built.redactedHits.length
+          ? `已去識別化：${built.redactedHits.map(h => `${h.label} ${h.count} 處`).join('、')}（僅傳送至本機 ${settings.aiEndpoint}）`
+          : `僅傳送至本機端點（${settings.aiEndpoint}），不外傳雲端。`;
+      };
+      taskSelect.onchange = refreshPreview;
+      refreshPreview();
+      const resultWrap = document.createElement('div');
+      const runBtn = document.createElement('button');
+      runBtn.type = 'button';
+      runBtn.className = 'btn primary';
+      runBtn.textContent = '確認送至本機模型';
+      runBtn.onclick = async () => {
+        runBtn.disabled = true;
+        resultWrap.replaceChildren();
+        try {
+          const res = await sendRuntime({ type: 'AI_SUGGEST', task: taskSelect.value, restricted: !!doc.restricted, subject: doc.subject, agency: doc.agency, deadline: doc.deadline, body: doc.body });
+          if (!res?.ok) throw Error(res?.error || '本機模型呼叫失敗');
+          const out = document.createElement('textarea');
+          out.value = res.result.content;
+          const useBtn = document.createElement('button');
+          useBtn.type = 'button';
+          useBtn.className = 'btn primary';
+          useBtn.textContent = '帶入擬辦預覽';
+          useBtn.onclick = () => promptFillTemplate({ name: 'AI 建議草稿', content: out.value });
+          const label = document.createElement('p');
+          label.className = 'meta';
+          label.textContent = res.result.label;
+          resultWrap.append(label, out, useBtn);
+        } catch (err) {
+          const p = document.createElement('p');
+          p.className = 'meta';
+          p.textContent = `呼叫失敗：${err.message || err}`;
+          resultWrap.append(p);
+        } finally {
+          runBtn.disabled = false;
+        }
+      };
+      box.append(taskSelect, preview, hint, runBtn, resultWrap);
+    });
+    bar.append(aiBtn);
+  }
+
+  const settingsBtn = document.createElement('button');
+  settingsBtn.type = 'button';
+  settingsBtn.className = 'btn';
+  settingsBtn.dataset.cmd = 'modal:general';
+  settingsBtn.textContent = '設定';
+  settingsBtn.onclick = () => openWorkspaceModal({ tab: 'general', onSaved: () => { lastEditorSignature = ''; syncInlineUI(); } });
+  bar.append(settingsBtn);
+
+  // 多個意見欄時直接於右側提供目標欄位選擇
+  if (candidates.length > 1) {
+    const spacer = document.createElement('span');
+    spacer.className = 'spacer';
+    const targetSelect = document.createElement('select');
+    targetSelect.id = 'targetSelect';
+    targetSelect.setAttribute('aria-label', '擬辦填入目標欄位');
+    candidates.forEach((c, i) => targetSelect.append(new Option(`填入：${c.label}`, String(i))));
+    targetSelect.onchange = () => { selectedCandidateIdx = Number(targetSelect.value) || 0; };
+    bar.append(spacer, targetSelect);
+  }
+}
+
+export function syncInlineUI() {
+  if (window !== top) return false;
+  const isEditor = isEditorPage();
+  const mode = isEditor ? 'editor' : 'list';
+  const anchor = findInlineAnchor(isEditor);
+  let host = document.getElementById(BAR_ID);
+
+  if (!anchor || !anchor.parentElement) {
+    host?.remove();
+    lastEditorSignature = '';
+    return false;
+  }
+
+  if (!host || host.dataset.mode !== mode) {
+    host?.remove();
+    lastEditorSignature = '';
+    openSubPanelKind = '';
+    host = createBarHost(mode);
+    if (isEditor && (anchor.matches('main') || anchor === document.body.firstElementChild)) {
+      anchor.prepend(host);
+    } else {
+      anchor.parentElement.insertBefore(host, anchor);
+    }
+  }
+
+  if (isEditor) {
+    renderEditorBar(host).catch(() => {});
+  } else {
+    const docs = readGrid() || [];
+    decorateListRows(docs);
+    renderListBar(host, docs);
+  }
+  return true;
 }
 
 export function unmountInlineUI() {
   closeSettingsModal();
   document.getElementById(BAR_ID)?.remove();
-  document.querySelectorAll('.speed30-row-actions').forEach(el => el.remove());
-  document.querySelectorAll('.speed30-row-cell').forEach(el => el.classList.remove('speed30-row-cell'));
+  document.querySelectorAll('.speed30-due-badge,.speed30-row-secret').forEach(el => el.remove());
   document.getElementById(ROW_STYLE_ID)?.remove();
-  setInlineBarMounted(false);
+  lastEditorSignature = '';
+  openSubPanelKind = '';
 }

@@ -112,21 +112,19 @@ test('離線模擬站與擴充功能整合', async () => {
     await page.goto(`http://127.0.0.1:${port}/simulator/SPEED30/`);
     await page.addScriptTag({ url: `http://127.0.0.1:${port}/speed30-helper/content/bootstrap.js` });
     await page.waitForFunction(() => window.__listeners.length);
-    // 清單頁掛載內嵌原生風工具條與收合抽屜，並自動隱藏右邊擋捲軸書籤
+    // 清單頁掛載精簡 3 鍵原生風內嵌工具條並直接加上限辦到期徽章（無重複側邊抽屜）
     await page.locator('#speed30-inline-bar').waitFor({ timeout: 4000 });
     assert.equal(await page.locator('#speed30-inline-bar').count(), 1);
-    assert.equal(await page.locator('#speed30-helper-host').count(), 1);
-    assert.equal(await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.getElementById('panel').hidden), true);
-    assert.equal(await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.getElementById('toggle').hidden), true);
-    assert((await page.locator('.speed30-row-actions').count()) >= 1);
+    assert.equal(await page.locator('#speed30-helper-host').count(), 0);
+    assert.equal(await page.evaluate(() => document.getElementById('speed30-inline-bar').shadowRoot.querySelectorAll('#bar button').length), 3);
+    assert((await page.locator('.speed30-due-badge').count()) >= 1);
     await page.locator('#nextPage').click();
     await page.waitForTimeout(400);
     assert.equal(await page.locator('#speed30-inline-bar').count(), 1);
-    assert.equal(await page.locator('#speed30-helper-host').count(), 1);
     assert((await page.evaluate(() => window.__messages.filter(x => x.type === 'SPEED30_DOCUMENTS').length)) >= 2);
-    // 確認列快捷鈕文字不會污染讀出的主旨
+    // 確認到期徽章文字不會污染讀出的日期欄位
     const lastItems = await page.evaluate(() => window.__messages.filter(x => x.type === 'SPEED30_DOCUMENTS').at(-1).items);
-    assert(lastItems.every(x => !String(x.subject || '').includes('預擬辦')));
+    assert(lastItems.every(x => !String(x.deadline || '').includes('逾期')));
     const diagnostic = await page.evaluate(() => new Promise(resolve => window.__listeners[0]({ type: 'SPEED30_DIAGNOSTICS' }, null, resolve)));
     assert.equal(diagnostic.grid.found, true);
     assert(diagnostic.grid.columns.some(x => x.label === '主旨'));
@@ -137,23 +135,25 @@ test('離線模擬站與擴充功能整合', async () => {
     assert.equal(opened.ok, true);
 
     await page.evaluate(() => history.pushState(null, '', '/SPEED30/SUPERDESK/SUPERDESK/Editor?mock=1'));
-    await page.waitForTimeout(300);
-    assert.equal(await page.locator('#speed30-helper-host').count(), 1);
+    await page.waitForTimeout(350);
     assert.equal(await page.locator('#speed30-inline-bar').count(), 1);
     await page.locator('#noteEditor').fill('原有擬辦');
-    await page.evaluate(() => document.getElementById('speed30-inline-bar').shadowRoot.querySelector('[data-cmd="toggle"]').click());
-    await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.querySelector('.tab-btn[data-tab="sign"]').click());
-    page.once('dialog', d => d.dismiss());
-    await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.querySelector('[data-action="quick"]').click());
-    await page.waitForTimeout(200);
+    // 直接點頂部攤開的範本按鈕 → 跳出頁內已有內容保護條（無原生 confirm 彈窗）
+    await page.locator('#speed30-inline-bar button[data-tpl-id]').first().click();
+    await page.locator('#speed30-inline-bar #confirmStrip').waitFor({ state: 'visible' });
+    await page.locator('#speed30-inline-bar #confirmStrip button', { hasText: '取消' }).click();
     assert.equal(await page.locator('#noteEditor').inputValue(), '原有擬辦');
-    await page.keyboard.press('Escape');
+    // 測試「附加在後面」與「↩ 復原」
+    await page.locator('#speed30-inline-bar button[data-tpl-id]').first().click();
+    await page.locator('#speed30-inline-bar #confirmStrip button', { hasText: '附加在後面' }).click();
+    assert.match(await page.locator('#noteEditor').inputValue(), /^原有擬辦\n/);
+    await page.locator('#speed30-inline-bar #confirmStrip button', { hasText: '復原' }).click();
+    assert.equal(await page.locator('#noteEditor').inputValue(), '原有擬辦');
 
     await page.locator('#expireSession').click();
     await page.waitForTimeout(400);
-    assert.equal(await page.locator('#speed30-helper-host').count(), 0);
     assert.equal(await page.locator('#speed30-inline-bar').count(), 0);
-    assert.equal(await page.locator('.speed30-row-actions').count(), 0);
+    assert.equal(await page.locator('.speed30-due-badge').count(), 0);
     assert((await page.evaluate(() => window.__messages)).some(x => x.type === 'SPEED30_LOGOUT'));
 
     await page.goto(`http://127.0.0.1:${port}/speed30-helper/converter/`);

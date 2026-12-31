@@ -169,7 +169,7 @@ function writeJdocPaste(field, value) {
   return { ok: false, unsure: true, reason: 'DocNet 文稿區未確認接收填入內容；請在「擬辦：」處點一下後手動貼上草稿。' };
 }
 
-export function fillOpinion(field, value, { confirm = globalThis.confirm, mode } = {}) {
+export function applyOpinionConfirmed(field, value, { mode, strategy = 'replace' } = {}) {
   if (!field) return { ok: false, reason: '找不到擬辦欄位' };
   const doc = field.ownerDocument;
   const docsToCheck = [doc];
@@ -187,6 +187,49 @@ export function fillOpinion(field, value, { confirm = globalThis.confirm, mode }
   if (field.disabled || field.readOnly) return { ok: false, reason: '擬辦欄位為唯讀或停用狀態。' };
 
   const detectedMode = mode || (field.id === 'input_elem' && looksLikeJdoc(doc, doc?.location?.pathname || '') ? 'jdoc' : field.isContentEditable ? 'contenteditable' : 'textarea');
+  const previous = getOpinion(field, { mode: detectedMode });
+  const incoming = String(value ?? '').replace(/\r\n?/g, '\n');
+  const nextValue = strategy === 'append' && previous.trim()
+    ? `${previous.replace(/\s+$/, '')}\n${incoming}`
+    : incoming;
+  const win = doc?.defaultView || globalThis;
+
+  if (detectedMode === 'jdoc') {
+    const res = writeJdocPaste(field, incoming);
+    return { ...res, previous };
+  }
+
+  if (detectedMode === 'contenteditable') {
+    if (doc && typeof doc.createDocumentFragment === 'function' && typeof field.replaceChildren === 'function') {
+      const fragment = doc.createDocumentFragment();
+      nextValue.split('\n').forEach((line, index) => {
+        if (index > 0) fragment.append(doc.createElement('br'));
+        fragment.append(doc.createTextNode(line));
+      });
+      field.replaceChildren(fragment);
+    } else {
+      field.textContent = nextValue;
+    }
+    dispatchInputEvents(field, win);
+    const verified = getOpinion(field, { mode: 'contenteditable' });
+    if (nextValue.trim() && !verified.includes(incoming.trim().split('\n')[0])) {
+      return { ok: false, previous, reason: '欄位未保留填入內容，請於 SPEED30 畫面確認或手動貼上。' };
+    }
+    return { ok: true, mode: 'contenteditable', previous };
+  }
+
+  field.value = nextValue;
+  dispatchInputEvents(field, win);
+  if (field.value !== nextValue) {
+    return { ok: false, previous, reason: '欄位未接受填入內容，請手動貼上。' };
+  }
+  return { ok: true, mode: 'textarea', previous };
+}
+
+export function fillOpinion(field, value, { confirm = globalThis.confirm, mode } = {}) {
+  if (!field) return { ok: false, reason: '找不到擬辦欄位' };
+  const doc = field.ownerDocument;
+  const detectedMode = mode || (field.id === 'input_elem' && looksLikeJdoc(doc, doc?.location?.pathname || '') ? 'jdoc' : field.isContentEditable ? 'contenteditable' : 'textarea');
   const existing = getOpinion(field, { mode: detectedMode });
   if (existing.trim() && !confirm('擬辦欄位已有內容，確定覆蓋？')) {
     return { ok: false, reason: '使用者取消' };
@@ -194,37 +237,5 @@ export function fillOpinion(field, value, { confirm = globalThis.confirm, mode }
   if (!confirm(`確認填入以下擬辦草稿？\n\n${value}`)) {
     return { ok: false, reason: '使用者取消' };
   }
-
-  const normalized = String(value ?? '').replace(/\r\n?/g, '\n');
-  const win = doc?.defaultView || globalThis;
-
-  if (detectedMode === 'jdoc') {
-    return writeJdocPaste(field, normalized);
-  }
-
-  if (detectedMode === 'contenteditable') {
-    if (doc && typeof doc.createDocumentFragment === 'function' && typeof field.replaceChildren === 'function') {
-      const fragment = doc.createDocumentFragment();
-      normalized.split('\n').forEach((line, index) => {
-        if (index > 0) fragment.append(doc.createElement('br'));
-        fragment.append(doc.createTextNode(line));
-      });
-      field.replaceChildren(fragment);
-    } else {
-      field.textContent = normalized;
-    }
-    dispatchInputEvents(field, win);
-    const verified = getOpinion(field, { mode: 'contenteditable' });
-    if (normalized.trim() && !verified.includes(normalized.trim().split('\n')[0])) {
-      return { ok: false, reason: '欄位未保留填入內容，請於 SPEED30 畫面確認或手動貼上。' };
-    }
-    return { ok: true, mode: 'contenteditable' };
-  }
-
-  field.value = normalized;
-  dispatchInputEvents(field, win);
-  if (field.value !== normalized) {
-    return { ok: false, reason: '欄位未接受填入內容，請手動貼上。' };
-  }
-  return { ok: true, mode: 'textarea' };
+  return applyOpinionConfirmed(field, value, { mode: detectedMode, strategy: 'replace' });
 }

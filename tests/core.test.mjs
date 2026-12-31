@@ -11,7 +11,7 @@ import {unzipBuffer, classifyZipEntries} from '../speed30-helper/modules/attachm
 import {detectFileKind, extractOdfTextBlocks} from '../speed30-helper/modules/preview/viewer.js';
 import {createDraft, emailDraft} from '../speed30-helper/modules/announcement/draft.js';
 import {assertLocalEndpoint, redactWithReport, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
-import {fillOpinion} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
+import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
 import {sanitizeToken, sanitizePath} from '../speed30-helper/adapters/miaoli-speed30/diagnostics.js';
 import {looksLikeLogin, parseCount} from '../speed30-helper/background/probe.js';
@@ -71,7 +71,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.0.12');
+  assert.equal(m.version, '1.1.0');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(m.host_permissions, ['https://od30.miaoli.gov.tw/SPEED30/*']);
   assert.deepEqual(m.optional_host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
@@ -180,7 +180,11 @@ test('既有內容保護、取消及不自動送出', () => {
   assert.equal(field.value, '原有擬辦');
   assert.equal(fillOpinion(field, '新擬辦', { confirm: () => true }).ok, true);
   assert.equal(field.value, '新擬辦');
-  assert.deepEqual(events, ['input', 'change']);
+  const appended = applyOpinionConfirmed(field, '第二段擬辦', { strategy: 'append' });
+  assert.equal(appended.ok, true);
+  assert.equal(appended.previous, '新擬辦');
+  assert.equal(field.value, '新擬辦\n第二段擬辦');
+  assert.deepEqual(events.slice(0, 2), ['input', 'change']);
   const source = readFileSync('speed30-helper/adapters/miaoli-speed30/editor.js', 'utf8');
   assert(!/\.submit\(|\.click\(/.test(source));
 });

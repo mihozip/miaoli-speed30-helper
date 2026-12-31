@@ -1,5 +1,7 @@
 import {ROLES, loadTemplates, saveTemplates, importTemplates, exportTemplates} from '../modules/templates/templates.js';
 import {assertLocalEndpoint} from '../modules/ai/provider.js';
+import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
+import {isEditorPage, pageState} from './page-detector.js';
 import {getSettings, setSettings} from '../shared/storage.js';
 
 const MODAL_ID = 'speed30-settings-modal';
@@ -12,6 +14,15 @@ async function sendRuntime(msg) {
   }
 }
 
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function closeSettingsModal() {
   document.getElementById(MODAL_ID)?.remove();
 }
@@ -20,8 +31,19 @@ export function isSettingsModalOpen() {
   return !!document.getElementById(MODAL_ID);
 }
 
+function ensureEscapeBinding() {
+  if (globalThis.__speed30ModalEscBound) return;
+  globalThis.__speed30ModalEscBound = true;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && isSettingsModalOpen()) {
+      closeSettingsModal();
+    }
+  });
+}
+
 export async function openWorkspaceModal({ tab = 'general', draft = null, onSaved } = {}) {
   closeSettingsModal();
+  ensureEscapeBinding();
 
   if (tab === 'converter' && draft) {
     await sendRuntime({ type: 'SET_CONVERTER_DRAFT', draft });
@@ -97,22 +119,20 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       <div class="tabs" role="tablist">
         <button type="button" class="tab" data-tab="general" role="tab" aria-selected="false">個人設定</button>
         <button type="button" class="tab" data-tab="templates" role="tab" aria-selected="false">簽辦範本</button>
-        <button type="button" class="tab" data-tab="converter" role="tab" aria-selected="false">公文轉換／ZIP</button>
-        <button type="button" class="tab" data-tab="archive" role="tab" aria-selected="false">歸檔核對</button>
+        <button type="button" class="tab" data-tab="converter" role="tab" aria-selected="false">轉公告／整理ZIP</button>
+        <button type="button" class="tab" data-tab="archive" role="tab" aria-selected="false">待歸檔核對</button>
       </div>
       <div class="content" id="modalContent">
         <section class="pane" data-pane="general" hidden>
           <div class="card">
-            <h3>基本與介面設定</h3>
-            <div class="grid2">
-              <div class="field"><label for="mRole">職務</label><select id="mRole"></select></div>
-              <div class="field"><label for="mSide">工作面板預設顯示位置</label><select id="mSide"><option value="center">畫面中央大視窗（推薦）</option><option value="right">畫面右側抽屜</option><option value="left">畫面左側抽屜</option></select></div>
-            </div>
+            <h3>基本設定</h3>
+            <div class="field"><label for="mRole">您的職務（系統會自動推薦適合該職務的簽辦範本）</label><select id="mRole"></select></div>
             <div class="toolbar">
               <button type="button" class="primary" id="mSaveSettings">儲存設定並套用</button>
             </div>
             <p class="status" id="mAiStatus" role="status"></p>
           </div>
+
           <details class="advanced" id="mAiDetails">
             <summary>進階選配：本機 AI 模型擴充（預設關閉，有需要再展開）</summary>
             <div class="adv-body">
@@ -129,6 +149,17 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
               <div class="toolbar">
                 <button type="button" class="secondary" id="mTestAi">測試本機模型連線</button>
               </div>
+            </div>
+          </details>
+
+          <details class="advanced" id="mDiagDetails">
+            <summary>問題回報與除錯：複製欄位診斷（僅供回報欄位不相容時使用）</summary>
+            <div class="adv-body">
+              <p class="notice">僅複製目前畫面的表頭代碼、框架結構與控制項數量，自動遮蔽長數字，不包含公文主旨、本文、檔名或個人姓名。提供前仍請先檢視確認。</p>
+              <div class="toolbar">
+                <button type="button" class="secondary" id="mCopyDiag">複製目前頁面欄位診斷</button>
+              </div>
+              <p class="status" id="mDiagStatus" role="status"></p>
             </div>
           </details>
         </section>
@@ -158,7 +189,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
                   <div class="field"><label for="tCounter">建議會辦單位（逗號分隔）</label><input id="tCounter" type="text"></div>
                 </div>
                 <div class="grid2">
-                  <label class="check-row"><input id="tFav" type="checkbox"> 加入常用</label>
+                  <label class="check-row"><input id="tFav" type="checkbox"> 加入常用（會直接出現在編輯頁頂部按鈕列）</label>
                   <div class="field"><label for="tOrder">排序</label><input id="tOrder" type="number"></div>
                 </div>
                 <div class="toolbar">
@@ -230,6 +261,14 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   $('closeModal').onclick = closeSettingsModal;
   $('backdrop').onclick = e => { if (e.target === $('backdrop')) closeSettingsModal(); };
 
+  $('mCopyDiag').onclick = async () => {
+    const diag = collectDiagnostics(document, { page: isEditorPage() ? 'editor' : pageState() });
+    const copied = await copyText(JSON.stringify(diag, null, 2));
+    $('mDiagStatus').textContent = copied
+      ? '去識別化欄位診斷已複製（不含公文內容）。請先檢視確認後再回報。'
+      : '無法存取剪貼簿；請改由瀏覽器右上角擴充功能圖示點「複製欄位診斷」。';
+  };
+
   $('mSaveSettings').onclick = async () => {
     const aiEnabled = $('mAiEnabled').checked;
     const aiProtocol = $('mAiProtocol').value;
@@ -239,7 +278,6 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       assertLocalEndpoint(aiEndpoint);
       await setSettings({
         role: $('mRole').value,
-        panelSide: $('mSide').value,
         aiEnabled,
         aiProtocol,
         aiEndpoint,
@@ -248,7 +286,7 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
       await sendRuntime({ type: 'SET_LOCAL_AI_TOKEN', token: $('mAiToken').value });
       $('mAiStatus').textContent = aiEnabled
         ? `設定已儲存並即時套用（本機 AI：${aiEndpoint}）。`
-        : '設定已儲存並即時套用（AI 維持關閉）。';
+        : '設定已儲存並即時套用。';
       onSaved?.();
     } catch (e) {
       $('mAiStatus').textContent = `儲存失敗：${e.message || e}`;
@@ -351,7 +389,6 @@ export async function openWorkspaceModal({ tab = 'general', draft = null, onSave
   ]);
   $('mRole').replaceChildren(...ROLES.map(r => new Option(r, r)));
   $('mRole').value = settings.role || '文書人員';
-  $('mSide').value = ['center', 'right', 'left'].includes(settings.panelSide) ? settings.panelSide : 'center';
   $('mAiEnabled').checked = !!settings.aiEnabled;
   $('mAiDetails').open = !!settings.aiEnabled;
   $('mAiProtocol').value = settings.aiProtocol || 'ollama';

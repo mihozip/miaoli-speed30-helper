@@ -2,13 +2,12 @@ import {pageState, isEditorPage} from './page-detector.js';
 import {readGrid, getGrid, getGridRows} from '../adapters/miaoli-speed30/grid.js';
 import {openDocument} from '../adapters/miaoli-speed30/workflow.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
-import {mountToolbar, refreshToolbarStatus, syncDockSide} from './toolbar.js';
 import {syncInlineUI, unmountInlineUI} from './inline-ui.js';
 import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
 
 let lastState = '', lastSignature = '', timer = null;
 
-function shouldMountDrawer(state) {
+function shouldMountUI(state) {
   return window === top && (isEditorPage() || state === 'list' || state === 'document' || state === 'authenticated');
 }
 
@@ -17,7 +16,6 @@ function update() {
   if (state === 'logged-out') {
     if (lastState !== 'logged-out') chrome.runtime.sendMessage({ type: 'SPEED30_LOGOUT' }).catch(() => {});
     unmountInlineUI();
-    document.getElementById('speed30-helper-host')?.remove();
     lastState = state;
     lastSignature = '';
     return;
@@ -33,13 +31,10 @@ function update() {
       chrome.runtime.sendMessage({ type: 'SPEED30_DOCUMENTS', items: docs }).catch(() => {});
     }
   }
-  if (shouldMountDrawer(state)) {
-    mountToolbar();
+  if (shouldMountUI(state)) {
     syncInlineUI();
-    refreshToolbarStatus();
   } else {
     unmountInlineUI();
-    document.getElementById('speed30-helper-host')?.remove();
   }
   lastState = state;
 }
@@ -71,10 +66,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
   }
   if (msg?.type === 'SPEED30_OPEN_MODAL') {
     if (window === top) {
-      openWorkspaceModal({
-        tab: msg.tab || 'general',
-        onSaved: async () => { await syncDockSide(); syncInlineUI(); refreshToolbarStatus(); }
-      });
+      openWorkspaceModal({ tab: msg.tab || 'general', onSaved: () => syncInlineUI() });
       respond({ ok: true });
     }
     return;
