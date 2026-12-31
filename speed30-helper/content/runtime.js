@@ -3,6 +3,7 @@ import {readGrid, getGrid, getGridRows} from '../adapters/miaoli-speed30/grid.js
 import {openDocument} from '../adapters/miaoli-speed30/workflow.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {mountToolbar, refreshToolbarStatus} from './toolbar.js';
+import {syncInlineUI, unmountInlineUI} from './inline-ui.js';
 
 let lastState = '', lastSignature = '', timer = null;
 
@@ -14,6 +15,7 @@ function update() {
   const state = pageState();
   if (state === 'logged-out') {
     if (lastState !== 'logged-out') chrome.runtime.sendMessage({ type: 'SPEED30_LOGOUT' }).catch(() => {});
+    unmountInlineUI();
     document.getElementById('speed30-helper-host')?.remove();
     lastState = state;
     lastSignature = '';
@@ -32,8 +34,10 @@ function update() {
   }
   if (shouldMountDrawer(state)) {
     mountToolbar();
+    syncInlineUI();
     refreshToolbarStatus();
   } else {
+    unmountInlineUI();
     document.getElementById('speed30-helper-host')?.remove();
   }
   lastState = state;

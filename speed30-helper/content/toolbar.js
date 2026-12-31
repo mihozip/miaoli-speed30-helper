@@ -370,39 +370,41 @@ export function mountToolbar() {
     *{box-sizing:border-box}
     #shell{position:fixed;top:56px;bottom:12px;right:0;display:flex;align-items:flex-start;pointer-events:none}
     #shell[data-side="left"]{right:auto;left:0;flex-direction:row-reverse}
-    #toggle{pointer-events:auto;margin-top:12vh;width:40px;padding:12px 6px;border:0;border-radius:12px 0 0 12px;background:linear-gradient(180deg,#0f3454,#0e6b7c);color:#fff;cursor:pointer;box-shadow:-2px 4px 16px rgba(15,52,84,.28);display:flex;flex-direction:column;align-items:center;gap:6px;font:700 13px/1.2 inherit;letter-spacing:1px}
-    #shell[data-side="left"] #toggle{border-radius:0 12px 12px 0;box-shadow:2px 4px 16px rgba(15,52,84,.28)}
+    #toggle{pointer-events:auto;margin-top:12vh;width:40px;padding:12px 6px;border:0;border-radius:12px 0 0 12px;background:#2c4f85;color:#fff;cursor:pointer;box-shadow:-2px 4px 16px rgba(44,79,133,.28);display:flex;flex-direction:column;align-items:center;gap:6px;font:700 13px/1.2 inherit;letter-spacing:1px}
+    #toggle[hidden]{display:none}
+    #shell[data-side="left"] #toggle{border-radius:0 12px 12px 0;box-shadow:2px 4px 16px rgba(44,79,133,.28)}
     #toggle .label{writing-mode:vertical-rl;text-orientation:upright}
-    #toggleBadge{background:#edaa38;color:#14283b;border-radius:999px;padding:1px 6px;font-size:11px;font-weight:800;min-width:20px;text-align:center}
+    #toggleBadge{background:#1885e6;color:#fff;border-radius:999px;padding:1px 6px;font-size:11px;font-weight:800;min-width:20px;text-align:center}
     #toggleBadge[hidden]{display:none}
-    #panel{pointer-events:auto;width:min(420px,92vw);height:100%;margin-right:10px;background:#f7fafc;border:1px solid #c5d5dd;border-radius:14px;box-shadow:0 8px 28px rgba(15,52,84,.2);display:flex;flex-direction:column;overflow:hidden}
+    #panel{pointer-events:auto;width:min(420px,92vw);height:100%;margin-right:10px;background:#f4f7fb;border:1px solid #cddceb;border-radius:10px;box-shadow:0 8px 28px rgba(44,79,133,.2);display:flex;flex-direction:column;overflow:hidden}
     #shell[data-side="left"] #panel{margin-right:0;margin-left:10px}
     #panel[hidden]{display:none}
-    .header{background:linear-gradient(135deg,#0f3454,#0e6b7c);color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .header{background:#2c4f85;color:#fff;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
     .header-title{display:flex;align-items:center;gap:8px;min-width:0}
     .header h2{font-size:15px;margin:0;white-space:nowrap}
     #modeBadge{font-size:11px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);border-radius:999px;padding:2px 8px;white-space:nowrap}
     .header-actions{display:flex;gap:6px;flex:none}
-    .header-actions button{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer}
+    .header-actions button{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer}
     .header-actions button:hover{background:rgba(255,255,255,.28)}
-    .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 12px;background:#eaf2f6;border-bottom:1px solid #d2e0e7}
-    .tab-btn{border:0;border-radius:8px;padding:7px 6px;background:transparent;color:#28465d;font:600 13px/1.2 inherit;cursor:pointer}
-    .tab-btn.active{background:#fff;color:#0f3454;box-shadow:0 1px 4px rgba(15,52,84,.12)}
+    .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 12px;background:#e9f0f8;border-bottom:1px solid #d4e2f0}
+    .tab-btn{border:0;border-radius:999px;padding:6px 6px;background:transparent;color:#2c4f85;font:600 13px/1.2 inherit;cursor:pointer}
+    .tab-btn.active{background:#2c4f85;color:#fff;box-shadow:0 1px 4px rgba(44,79,133,.2)}
     .body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
     .tab-pane{display:flex;flex-direction:column;gap:10px}
     .tab-pane[hidden]{display:none}
-    .card{background:#fff;border:1px solid #d4e1e8;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 3px rgba(15,52,84,.05)}
-    .card h3{margin:0;font-size:13.5px;color:#0f3454}
-    #statusBadge{font-size:12.5px;color:#0f4c5c;background:#e8f4f7;border:1px solid #bedce4;border-radius:9px;padding:7px 10px;line-height:1.45}
-    #pendingBanner{background:#fff9eb;border:1.5px solid #e7b546;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+    .card{background:#fff;border:1px solid #d4e2f0;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(44,79,133,.05)}
+    .card h3{margin:0;font-size:13.5px;color:#2c4f85}
+    #statusBadge{font-size:12.5px;color:#244476;background:#edf4fc;border:1px solid #c7d9ec;border-radius:6px;padding:7px 10px;line-height:1.45}
+    #pendingBanner{background:#fff9eb;border:1.5px solid #e7b546;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
     #pendingBanner[hidden]{display:none}
     .banner-title{font-size:13px;font-weight:700;color:#7a4b00}
     .banner-meta{font-size:12px;color:#6c5328}
-    .banner-body{font-size:13px;background:#fff;border:1px solid #efd79c;border-radius:8px;padding:7px 9px;white-space:pre-wrap;color:#14283b}
+    .banner-body{font-size:13px;background:#fff;border:1px solid #efd79c;border-radius:6px;padding:7px 9px;white-space:pre-wrap;color:#14283b}
     .banner-actions{display:flex;gap:6px}
-    button{cursor:pointer;border:0;border-radius:9px;padding:8px 11px;background:#0e6b7c;color:#fff;font:600 13px/1.3 inherit}
-    button:hover{filter:brightness(1.06)}
-    button.secondary{background:#e6eff4;color:#14283b}
+    button{cursor:pointer;border:1px solid #2c4f85;border-radius:5px;padding:7px 11px;background:#2c4f85;color:#fff;font:600 13px/1.3 inherit}
+    button:hover{background:#223f6b}
+    button.secondary{background:#fff;color:#2c4f85;border:1px solid #c5d7ea}
+    button.secondary:hover{background:#edf4fc;border-color:#2c4f85}
     button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #edaa38;outline-offset:1px}
     .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
     input[type="search"],select,textarea{width:100%;padding:7px 9px;border:1px solid #bdd0da;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#14283b}
@@ -890,4 +892,62 @@ export function mountToolbar() {
   document.body.append(host);
   getSettings().then(s => applyDockSide(root, s.panelSide)).catch(() => {});
   refreshToolbarStatus();
+}
+
+export function setInlineBarMounted(mounted) {
+  const toggle = document.getElementById('speed30-helper-host')?.shadowRoot?.getElementById('toggle');
+  if (toggle) toggle.hidden = !!mounted;
+}
+
+export function togglePanel() {
+  mountToolbar();
+  const root = document.getElementById('speed30-helper-host')?.shadowRoot;
+  const panel = root?.getElementById('panel');
+  const toggle = root?.getElementById('toggle');
+  if (!panel) return;
+  const nextOpen = panel.hidden;
+  panel.hidden = !nextOpen;
+  toggle?.setAttribute('aria-expanded', String(nextOpen));
+  if (nextOpen) refreshToolbarStatus();
+}
+
+export async function openPanelTab(tab) {
+  mountToolbar();
+  const root = document.getElementById('speed30-helper-host')?.shadowRoot;
+  if (!root) return;
+  root.getElementById('panel').hidden = false;
+  root.getElementById('toggle')?.setAttribute('aria-expanded', 'true');
+  switchTab(root, tab);
+  await refreshToolbarStatus();
+}
+
+export async function openPanelForDocument(docId, { preview = false } = {}) {
+  mountToolbar();
+  const root = document.getElementById('speed30-helper-host')?.shadowRoot;
+  if (!root) return;
+  if (selectedDocId !== docId) {
+    selectedDocId = docId;
+    const draftBox = root.getElementById('listDraftInput');
+    if (draftBox) draftBox.value = '';
+  }
+  root.getElementById('panel').hidden = false;
+  root.getElementById('toggle')?.setAttribute('aria-expanded', 'true');
+  switchTab(root, 'list');
+  await refreshToolbarStatus();
+  if (preview) root.getElementById('btnPreviewOriginal')?.click();
+}
+
+export async function triggerToolbarAction(action) {
+  mountToolbar();
+  const root = document.getElementById('speed30-helper-host')?.shadowRoot;
+  if (!root) return;
+  root.getElementById('panel').hidden = false;
+  root.getElementById('toggle')?.setAttribute('aria-expanded', 'true');
+  if (['attachments', 'announcement', 'calendar', 'diagnostics'].includes(action)) {
+    switchTab(root, 'tools');
+  } else {
+    switchTab(root, 'sign');
+  }
+  await refreshToolbarStatus();
+  root.querySelector(`button[data-action="${action}"]`)?.click();
 }

@@ -1,12 +1,14 @@
 import {SELECTORS, isVisible} from './selectors.js';
 import {text} from '../../shared/utils.js';
 
-// 欄位代碼與表頭文字僅作候選；苗栗正式站仍須以去識別化表頭結構核對。
+// 欄位代碼與表頭文字依優先順序排列；已納入苗栗 SPEED30 實機表頭結構（文/速/密/決/公文文號/主旨/來文單位/限辦日期）。
 const fields = {
   subject: ['SubjectDisplay', 'Subject', 'CaseSubject', 'DocSubject', 'Title', 'Summary'],
-  agency: ['SourceDepartment', 'Sender', 'SenderName', 'SendOrgan', 'FromOrg', 'SendUnit', 'FromUnit', 'Originator', 'OrgName', 'UnitName', 'SourceUnit'],
+  agency: ['SourceDepartment', 'Sender', 'SenderName', 'SendOrgan', 'FromOrg', 'SendUnit', 'FromUnit', 'Originator', 'SourceUnit'],
   deadline: ['Deadline', 'DeadlineDate', 'DueDate', 'LimitDate', 'ExpireDate', 'ProcessLimitDate', 'HandleLimitDate'],
-  category: ['CaseType', 'DocType', 'DocumentType', 'Category', 'DocCategory', 'DocKind', 'CaseKind', 'DocumentKind', 'SpeedType'],
+  category: ['CaseType', 'DocType', 'DocumentType', 'Category', 'DocCategory', 'DocKind', 'CaseKind', 'DocumentKind'],
+  speed: ['SpeedType', 'Speed', 'Urgency', 'Priority'],
+  confidential: ['ConfidentialityClass', 'Confidential', 'Secret', 'SecurityLevel'],
   status: ['Status', 'CaseStatus', 'FlowStatus', 'ProcessStatus', 'HandleStatus', 'CaseState', 'StepName', 'NodeName', 'CurrentStep', 'SignStatus'],
   decision: ['DecisionDate', 'Decision', 'DecisionStatus', 'ArchiveStatus', 'CloseoutDate'],
   number: ['DocNumber', 'DocumentNumber', 'DocNo', 'CaseNumber', 'OfficialDocNo', 'ReceiveNumber', 'Number']
@@ -14,25 +16,26 @@ const fields = {
 
 const labels = {
   subject: ['公文主旨', '主旨', '案由', '開會事由'],
-  agency: ['來文機關', '發文機關', '來文單位', '發文單位', '來源機關', '來源單位', '承辦單位', '機關', '單位'],
-  deadline: ['辦理期限', '限辦日期', '處理期限', '限辦日', '到期日', '期限'],
-  category: ['公文類別', '案件類別', '公文文別', '文別', '類別', '速別'],
+  agency: ['來文機關', '發文機關', '來文單位', '發文單位', '來源機關', '來源單位', '機關'],
+  deadline: ['限辦日期', '辦理期限', '處理期限', '限辦日', '到期日', '期限'],
+  category: ['公文類別', '案件類別', '公文文別', '文別', '類別', '文'],
+  speed: ['速別', '速'],
+  confidential: ['密等', '機密等級', '密'],
   status: ['辦理狀態', '流程狀態', '處理狀態', '案件狀態', '簽核狀態', '作業狀態', '狀態'],
   decision: ['決行歸檔', '決行狀態', '決行', '決', '結'],
   number: ['公文文號', '收文文號', '收文號', '發文字號', '文號']
 };
 
-const norm = s => text(s).toLowerCase().replace(/[▲▼↑↓\s_\-:：()（）]/g, '');
+const norm = s => text(s).toLowerCase().replace(/[▲▼↑↓↕\s_\-:：()（）]/g, '');
 
 function headerLabel(cell) {
   const raw = cell.getAttribute('data-title')
     || cell.querySelector?.('.k-link')?.textContent
     || cell.getAttribute('aria-label')
     || cell.textContent;
-  return text(raw).replace(/[▲▼↑↓]/g, '').trim();
+  return text(raw).replace(/[▲▼↑↓↕]/g, '').trim();
 }
 
-// 展開 thead 多列合併表頭（rowspan/colspan），回傳每個資料欄最終對應的葉表頭儲存格。
 function leafHeaderCells(table) {
   const rows = [...(table?.querySelectorAll('thead tr') || [])];
   if (!rows.length) return [];
@@ -51,14 +54,11 @@ function leafHeaderCells(table) {
       c += cs;
     }
   });
-  const lastRow = matrix[matrix.length - 1] || [];
-  return lastRow.filter(Boolean);
+  return (matrix[matrix.length - 1] || []).filter(Boolean);
 }
 
 function tableParts(grid) {
-  if (grid.matches('table')) {
-    return { headTables: [grid], bodyTables: [grid] };
-  }
+  if (grid.matches('table')) return { headTables: [grid], bodyTables: [grid] };
   const lockedHead = grid.querySelector('.k-grid-header-locked table');
   const wrapHead = grid.querySelector('.k-grid-header-wrap table') || grid.querySelector('.k-grid-header table');
   const headTables = [lockedHead, wrapHead].filter((t, i, arr) => t && arr.indexOf(t) === i);
@@ -66,7 +66,6 @@ function tableParts(grid) {
     const fallback = grid.querySelector('table');
     if (fallback) headTables.push(fallback);
   }
-
   const lockedBody = grid.querySelector('.k-grid-content-locked table');
   const wrapBody = grid.querySelector('.k-grid-content table');
   const bodyTables = [lockedBody, wrapBody].filter((t, i, arr) => t && arr.indexOf(t) === i);
@@ -89,13 +88,24 @@ function columns(grid) {
   }));
 }
 
+// 依候選優先序比對（避免左方無關欄位如「承辦單位」搶先配對掉「來文單位」）。
 function indexFor(cols, key) {
   const codes = fields[key].map(norm);
   const names = labels[key].map(norm);
-  let found = cols.find(c => c.field && codes.includes(norm(c.field)));
-  if (!found) found = cols.find(c => c.label && names.includes(norm(c.label)));
-  if (!found) found = cols.find(c => c.label && names.some(n => n.length >= 2 && norm(c.label).includes(n)));
-  return found?.index ?? -1;
+  for (const code of codes) {
+    const hit = cols.find(c => c.field && norm(c.field) === code);
+    if (hit) return hit.index;
+  }
+  for (const name of names) {
+    const hit = cols.find(c => c.label && norm(c.label) === name);
+    if (hit) return hit.index;
+  }
+  for (const name of names) {
+    if (name.length < 2) continue;
+    const hit = cols.find(c => c.label && norm(c.label).includes(name));
+    if (hit) return hit.index;
+  }
+  return -1;
 }
 
 function extractDate(raw) {
@@ -113,6 +123,13 @@ function extractDocNumber(raw) {
   if (!s) return null;
   const tenDigit = s.match(/\b(\d{10})\b/)?.[1];
   return tenDigit || s;
+}
+
+function cellOwnText(cell) {
+  if (!cell) return '';
+  const clone = cell.cloneNode(true);
+  clone.querySelectorAll?.('.speed30-row-actions').forEach(el => el.remove());
+  return text(clone.textContent);
 }
 
 export function getGridRows(grid) {
@@ -144,6 +161,12 @@ export function getGrid(root = document) {
     return { grid, score, matched: hasSubject || hasLink };
   }).filter(x => x.matched).sort((a, b) => b.score - a.score);
   return scored[0]?.grid || null;
+}
+
+export function getGridColumnIndices(grid) {
+  if (!grid) return null;
+  const cols = columns(grid);
+  return Object.fromEntries(Object.keys(fields).map(k => [k, indexFor(cols, k)]));
 }
 
 export function inspectGrid(root = document) {
@@ -178,7 +201,7 @@ export function readGrid(root = document) {
   return rows.map(({ row, lockedRow, cells }, index) => {
     const value = key => {
       const i = idx[key];
-      return i >= 0 && cells[i] ? text(cells[i].textContent) : null;
+      return i >= 0 && cells[i] ? cellOwnText(cells[i]) || null : null;
     };
     const docAnchor = row.querySelector('a[data-speed-id="docNumber"], a[data-speed-action="HandleDocument"]')
       || lockedRow?.querySelector('a[data-speed-id="docNumber"], a[data-speed-action="HandleDocument"]');
@@ -187,6 +210,8 @@ export function readGrid(root = document) {
     const subject = value('subject') || text(row.querySelector('a.page-slide-click')?.textContent) || null;
     const deadline = extractDate(value('deadline'));
     const decision = value('decision');
+    const confidential = value('confidential');
+    const restricted = !!(confidential && /密|限閱|保密/.test(confidential) && !/非密|普通/.test(confidential));
     const rawStatus = value('status');
     const status = rawStatus || (/^(決|決存)$/.test(text(decision)) ? '決行存查' : null);
     return {
@@ -195,6 +220,8 @@ export function readGrid(root = document) {
       agency: value('agency'),
       deadline,
       category: value('category'),
+      speed: value('speed'),
+      restricted,
       status,
       decision: decision || null,
       number

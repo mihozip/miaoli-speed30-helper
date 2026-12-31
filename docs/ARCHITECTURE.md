@@ -36,3 +36,8 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 - `modules/ai/provider.js` 實作 `LocalProvider`（僅允許 `localhost`/`127.0.0.1`/`[::1]`，支援 Ollama `/api/chat` 與 OpenAI 相容本機 `/v1/chat/completions`）與 `redactWithReport()` 去識別化遮罩報告。
 - `manifest.json` 僅增設 `optional_host_permissions`（`http://127.0.0.1/*`、`http://localhost/*`），不申請任何外部 AI 網域；背景服務提供 `AI_TEST_LOCAL` 與 `AI_SUGGEST` 代理並拒絕密件與外部網域。
 - 側邊面板「AI 建議（本機）」與設定頁完整支援本機連線測試、去識別化預覽、逐次人工確認及標示「AI 建議草稿」。
+
+## v1.0.7
+
+- 新增 `content/inline-ui.js`，將 Shadow DOM 樣式隔離的 SPEED30 原生風工具條直接嵌入清單表格上方／Editor 頂部，並於每筆資料列主旨格內安全附加不影響 Kendo 索引的「預擬辦／讀明細」按鈕（密件列僅顯示唯讀標記）。
+- `grid.js` 改以候選優先序比對表頭並過濾 `.speed30-row-actions` 文字，新增 `文`、`速`、`密` 欄位辨識與「來文單位」優先配對。

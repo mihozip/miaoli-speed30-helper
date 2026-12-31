@@ -156,6 +156,12 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         await chrome.tabs.create({ url: chrome.runtime.getURL('converter/index.html') });
         return { ok: true };
       }
+      case 'OPEN_EXTENSION_PAGE': {
+        const allowed = new Set(['options/index.html', 'converter/index.html', 'archive/index.html']);
+        if (!allowed.has(msg.page)) throw Error('不允許開啟該頁面');
+        await chrome.tabs.create({ url: chrome.runtime.getURL(msg.page) });
+        return { ok: true };
+      }
       case 'OPEN_ARCHIVE_ITEM': {
         const id = String(msg.id || '');
         if (!id || id.length > 100) throw Error('公文識別碼不正確');

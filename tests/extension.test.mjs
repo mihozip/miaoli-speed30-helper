@@ -92,17 +92,29 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
             <main data-speed-funcid="ToDoCaseHandling">
               <div id="ToDoGrid" class="k-grid">
                 <div class="k-grid-header"><table><thead><tr>
+                  <th>文</th><th>速</th><th>密</th><th>決</th>
                   <th data-field="DocNumber">公文文號</th>
                   <th data-field="SubjectDisplay">主旨</th>
+                  <th>承辦單位</th>
                   <th data-field="SourceDepartment">來文單位</th>
                   <th data-field="Deadline">限辦日期</th>
                 </tr></thead></table></div>
                 <div class="k-grid-content"><table><tbody>
                   <tr>
+                    <td>函</td><td>速</td><td></td><td></td>
                     <td><a data-speed-id="docNumber" href="${site}SUPERDESK/SUPERDESK/Editor/Rich">1150012345 (線)</a></td>
                     <td><a class="page-slide-click" href="#" onclick="document.getElementById('slideDetail').hidden=false;return false;">虛構資訊安全研習通知</a></td>
+                    <td>模擬總務處</td>
                     <td>虛構縣府教育處</td>
                     <td>115/12/31</td>
+                  </tr>
+                  <tr>
+                    <td>函</td><td>最</td><td>密</td><td></td>
+                    <td>1150012346 (線)</td>
+                    <td>虛構密件不可擷取</td>
+                    <td>模擬人事室</td>
+                    <td>虛構人事處</td>
+                    <td>115/12/30</td>
                   </tr>
                 </tbody></table></div>
               </div>
@@ -117,22 +129,30 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<main></main>' });
     });
 
-    // 1. 測試清單頁側邊工作面板：預設收合 → 展開讀明細 → 選範本預擬辦 → 一鍵開啟進入 Editor 帶入草稿
+    // 1. 測試清單頁內嵌原生風工具條 + 列快捷按鈕：預設收合、點擊列上「預擬辦」直達該案 → 讀明細 → 帶入 Editor
     await page.goto(site + 'List#');
     const host = page.locator('#speed30-helper-host');
+    const inlineBar = page.locator('#speed30-inline-bar');
+    await inlineBar.waitFor({ timeout: 5000 });
     await host.waitFor({ timeout: 5000 });
     assert.equal(await host.locator('#panel').isHidden(), true);
-    await host.locator('#toggle').click();
+    assert.equal(await host.locator('#toggle').isHidden(), true);
+    // 密件列顯示密件標記而非預擬辦按鈕
+    assert.equal(await page.locator('.speed30-row-secret').count(), 1);
+    assert.equal(await page.locator('.speed30-row-btn.primary').count(), 1);
+
+    // 直接點擊清單列內的「預擬辦」開啟抽屜並鎖定該案
+    await page.locator('.speed30-row-btn.primary').first().click();
     assert.equal(await host.locator('#panel').isVisible(), true);
     assert.match(await host.locator('#modeBadge').textContent(), /清單預擬辦/);
-    assert.equal(await host.locator('#listItems .doc-card').count(), 1);
+    assert.equal(await host.locator('#listItems .doc-card').count(), 2);
 
-    // 測試停靠左側／右側切換與 Esc 收合
+    // 測試停靠左側／右側切換與 Esc 收合，再由內嵌工具條重新展開
     await host.locator('#dockSide').click();
     assert.equal(await host.locator('#shell').getAttribute('data-side'), 'left');
     await page.keyboard.press('Escape');
     assert.equal(await host.locator('#panel').isHidden(), true);
-    await host.locator('#toggle').click();
+    await inlineBar.locator('[data-cmd="toggle"]').click();
     await host.locator('#dockSide').click();
     assert.equal(await host.locator('#shell').getAttribute('data-side'), 'right');
 
@@ -148,9 +168,9 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
       host.locator('#btnOpenWithDraft').click()
     ]);
 
-    // 2. 進入 Editor 後展開側邊面板：自動看到「清單預擬辦草稿」並一鍵確認填入
-    await host.waitFor({ timeout: 5000 });
-    await host.locator('#toggle').click();
+    // 2. 進入 Editor 後透過頂部內嵌工具條展開抽屜：自動看到「清單預擬辦草稿」並一鍵確認填入
+    await inlineBar.waitFor({ timeout: 5000 });
+    await inlineBar.locator('[data-cmd="toggle"]').click();
     await host.locator('#pendingBanner').waitFor({ state: 'visible', timeout: 3000 });
     assert.match(await host.locator('#pendingBanner').textContent(), /1150012345/);
     assert.match(await host.locator('#pendingBanner').textContent(), /擬派員參加研習/);
@@ -176,9 +196,9 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     assert.equal(draftAfter.speed30ConverterDraft, undefined);
     await converterPage.close();
 
-    // 4. 驗證 Editor 同源 Memo iframe 填入且子框架不重複掛載
+    // 4. 驗證 Editor 同源 Memo iframe 填入（透過內嵌工具條直接按「快速擬辦」）且子框架不重複掛載
     await page.goto(site + 'SUPERDESK/SUPERDESK/Editor/?mock=1');
-    await host.waitFor({ timeout: 5000 });
+    await inlineBar.waitFor({ timeout: 5000 });
     await page.evaluate(url => {
       const frame = document.createElement('iframe');
       frame.src = url;
@@ -186,19 +206,20 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     }, site + 'Memo');
     const note = page.frameLocator('iframe').locator('textarea');
     await note.waitFor();
-    await host.locator('#toggle').click();
     page.once('dialog', dialog => dialog.accept());
-    await host.locator('[data-action="quick"]').click();
+    await inlineBar.locator('[data-cmd="action:quick"]').click();
     await page.frames()[1].waitForFunction(() => document.querySelector('textarea').value.length > 0, null, { timeout: 3000 });
     assert.equal(await note.inputValue(), '擬閱後存查。');
     assert.equal(await page.frameLocator('iframe').locator('#speed30-helper-host').count(), 0);
+    assert.equal(await page.frameLocator('iframe').locator('#speed30-inline-bar').count(), 0);
 
-    // 5. 移除編輯框架並離開至無公文特徵頁面（或登入頁）時自動移除側邊面板
+    // 5. 移除編輯框架並離開至無公文特徵頁面時自動移除側邊面板與內嵌工具條
     await page.evaluate(url => {
       document.querySelectorAll('iframe').forEach(f => f.remove());
       history.pushState(null, '', url);
     }, site + 'Home/');
     await host.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await inlineBar.count(), 0);
     await page.close();
   } finally {
     await context.close();

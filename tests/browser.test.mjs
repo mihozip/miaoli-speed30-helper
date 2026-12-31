@@ -112,28 +112,36 @@ test('離線模擬站與擴充功能整合', async () => {
     await page.goto(`http://127.0.0.1:${port}/simulator/SPEED30/`);
     await page.addScriptTag({ url: `http://127.0.0.1:${port}/speed30-helper/content/bootstrap.js` });
     await page.waitForFunction(() => window.__listeners.length);
-    // 清單頁掛載單一可收合側邊面板且預設收合不遮擋清單
-    await page.locator('#speed30-helper-host').waitFor({ timeout: 4000 });
+    // 清單頁掛載內嵌原生風工具條與收合抽屜，並自動隱藏右邊擋捲軸書籤
+    await page.locator('#speed30-inline-bar').waitFor({ timeout: 4000 });
+    assert.equal(await page.locator('#speed30-inline-bar').count(), 1);
     assert.equal(await page.locator('#speed30-helper-host').count(), 1);
     assert.equal(await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.getElementById('panel').hidden), true);
+    assert.equal(await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.getElementById('toggle').hidden), true);
+    assert((await page.locator('.speed30-row-actions').count()) >= 1);
     await page.locator('#nextPage').click();
     await page.waitForTimeout(400);
+    assert.equal(await page.locator('#speed30-inline-bar').count(), 1);
     assert.equal(await page.locator('#speed30-helper-host').count(), 1);
     assert((await page.evaluate(() => window.__messages.filter(x => x.type === 'SPEED30_DOCUMENTS').length)) >= 2);
+    // 確認列快捷鈕文字不會污染讀出的主旨
+    const lastItems = await page.evaluate(() => window.__messages.filter(x => x.type === 'SPEED30_DOCUMENTS').at(-1).items);
+    assert(lastItems.every(x => !String(x.subject || '').includes('預擬辦')));
     const diagnostic = await page.evaluate(() => new Promise(resolve => window.__listeners[0]({ type: 'SPEED30_DIAGNOSTICS' }, null, resolve)));
     assert.equal(diagnostic.grid.found, true);
     assert(diagnostic.grid.columns.some(x => x.label === '主旨'));
     assert.equal(typeof diagnostic.editor.textareas, 'number');
     assert(!JSON.stringify(diagnostic).includes('虛構研習'));
-    const firstId = await page.evaluate(() => window.__messages.filter(x => x.type === 'SPEED30_DOCUMENTS').at(-1).items[0].id);
+    const firstId = lastItems[0].id;
     const opened = await page.evaluate(id => new Promise(resolve => window.__listeners[0]({ type: 'SPEED30_OPEN_VISIBLE_ITEM', id }, null, resolve)), firstId);
     assert.equal(opened.ok, true);
 
     await page.evaluate(() => history.pushState(null, '', '/SPEED30/SUPERDESK/SUPERDESK/Editor?mock=1'));
     await page.waitForTimeout(300);
     assert.equal(await page.locator('#speed30-helper-host').count(), 1);
+    assert.equal(await page.locator('#speed30-inline-bar').count(), 1);
     await page.locator('#noteEditor').fill('原有擬辦');
-    await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.getElementById('toggle').click());
+    await page.evaluate(() => document.getElementById('speed30-inline-bar').shadowRoot.querySelector('[data-cmd="toggle"]').click());
     await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.querySelector('.tab-btn[data-tab="sign"]').click());
     page.once('dialog', d => d.dismiss());
     await page.evaluate(() => document.getElementById('speed30-helper-host').shadowRoot.querySelector('[data-action="quick"]').click());
@@ -143,6 +151,8 @@ test('離線模擬站與擴充功能整合', async () => {
     await page.locator('#expireSession').click();
     await page.waitForTimeout(400);
     assert.equal(await page.locator('#speed30-helper-host').count(), 0);
+    assert.equal(await page.locator('#speed30-inline-bar').count(), 0);
+    assert.equal(await page.locator('.speed30-row-actions').count(), 0);
     assert((await page.evaluate(() => window.__messages)).some(x => x.type === 'SPEED30_LOGOUT'));
 
     await page.goto(`http://127.0.0.1:${port}/speed30-helper/converter/`);
@@ -208,6 +218,36 @@ test('離線模擬站與擴充功能整合', async () => {
     assert.equal(lockedParsed.row.deadline, '115/12/31');
     assert.equal(lockedParsed.row.decision, '決存');
     assert.equal(lockedParsed.cls, 'archive');
+
+    // 苗栗 SPEED30 實機 14 欄表頭（文/速/密/併/列管/決/公文文號/主旨/承辦單位/承辦人員/來文單位/限辦日期）
+    const miaoliParsed = await page.evaluate(async () => {
+      document.body.innerHTML = `<div id="ToDoGrid" class="k-grid">
+        <div class="k-grid-header"><table><thead><tr>
+          <th>選單</th><th>選取</th><th>文</th><th>速</th><th>密</th><th>併</th><th>列管</th><th>決</th>
+          <th>↕ 公文文號</th><th>主旨</th><th>承辦單位</th><th>承辦人員</th><th>來文單位</th><th>↕ 限辦日期</th>
+        </tr></thead></table></div>
+        <div class="k-grid-content"><table><tbody>
+          <tr>
+            <td>≡</td><td>☐</td><td>函</td><td>速</td><td></td><td></td><td></td><td>決</td>
+            <td>1150045678 (線)</td><td>虛構苗栗一般公文</td><td>模擬總務處</td><td>模擬人員</td><td>虛構苗栗教育處</td><td>115/12/31</td>
+          </tr>
+          <tr>
+            <td>≡</td><td>☐</td><td>函</td><td>最</td><td>密</td><td></td><td></td><td></td>
+            <td>1150045679 (線)</td><td>虛構密件案件</td><td>模擬人事室</td><td>模擬人員</td><td>虛構人事處</td><td>115/12/30</td>
+          </tr>
+        </tbody></table></div>
+      </div>`;
+      const {readGrid} = await import('/speed30-helper/adapters/miaoli-speed30/grid.js');
+      return readGrid();
+    });
+    assert.equal(miaoliParsed.length, 2);
+    assert.equal(miaoliParsed[0].agency, '虛構苗栗教育處');
+    assert.equal(miaoliParsed[0].category, '函');
+    assert.equal(miaoliParsed[0].speed, '速');
+    assert.equal(miaoliParsed[0].decision, '決');
+    assert.equal(miaoliParsed[0].restricted, false);
+    assert.equal(miaoliParsed[1].restricted, true);
+    assert.equal(miaoliParsed[1].agency, '虛構人事處');
 
     // SPEED30 /Editor 原函、個人/單位意見、附件、會辦、已決行與密件、去識別化診斷
     const editorCheck = await page.evaluate(async () => {
