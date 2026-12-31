@@ -1,5 +1,10 @@
 # 版本紀錄
 
+## v1.0.6（2026-12-31）
+
+- **本機 AI API 介接（預設關閉）**：支援 Ollama 原生（`/api/chat`）與 OpenAI 相容本機 API（`/v1/chat/completions`，如 LM Studio／llama.cpp），提供 6 種公文建議草稿任務（擬辦、摘要、會辦、公告、LINE、批示）與本機連線測試。
+- **嚴格資安護欄**：強制僅允許 `localhost`／`127.0.0.1`／`[::1]`、改採 `optional_host_permissions` 按需授權、選填本機 Token 僅存 `storage.session` 不落盤、密件自動阻擋、送出前去識別化預覽與逐次人工確認，所有產出皆標示為 AI 建議草稿。依現行 `AGENTS.md` 規範禁止外送至外部雲端 AI（ChatGPT／Gemini）。
+
 ## v1.0.5（2026-12-31）
 
 - **本機 ZIP 解壓與分揀**：轉換頁新增「匯入公文 ZIP 壓縮包」，以瀏覽器原生 `DecompressionStream` 解壓、自動濾除 `.di`/`.sw` 與重複本文 PDF，並自動解析本文與列出附件建議檔名。

@@ -1,9 +1,10 @@
 import {ensureAlarms, notifyIfMissed} from './scheduler.js';
 import {backgroundTodoProbe} from './probe.js';
 import {
-  recordCheck, todayStatus, setDocuments, getDocuments,
+  recordCheck, todayStatus, setDocuments, getDocuments, getSettings, getLocalAiToken,
   setConverterDraft, setPendingOpinionDraft, getPendingOpinionDraft, clearPendingOpinionDraft, clearDocuments
 } from '../shared/storage.js';
+import {createProvider, LocalProvider} from '../modules/ai/provider.js';
 import {BASE} from '../shared/constants.js';
 
 chrome.runtime.onInstalled.addListener(ensureAlarms);
@@ -48,6 +49,11 @@ function sanitizePendingOpinion(raw) {
   };
 }
 
+function isAllowedAiSender(sender) {
+  const url = String(sender.tab?.url || sender.url || '');
+  return url.startsWith(`${BASE}/SPEED30/`) || url.startsWith(chrome.runtime.getURL(''));
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   (async () => {
     switch (msg?.type) {
@@ -77,6 +83,31 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       case 'CLEAR_PENDING_OPINION_DRAFT':
         await clearPendingOpinionDraft();
         return { ok: true };
+      case 'AI_TEST_LOCAL': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        const provider = new LocalProvider(msg.endpoint, {
+          protocol: msg.protocol,
+          model: msg.model,
+          token: msg.token || await getLocalAiToken()
+        });
+        return { ok: true, result: await provider.testConnection() };
+      }
+      case 'AI_SUGGEST': {
+        if (!isAllowedAiSender(sender)) throw Error('來源不符');
+        if (msg.restricted) return { ok: false, error: '密件或限閱公文不送交任何 AI 模型。' };
+        const settings = await getSettings();
+        if (!settings.aiEnabled) return { ok: false, error: '本機 AI 功能尚未啟用；請先至「個人設定」手動開啟並授權本機端點。' };
+        const provider = createProvider(settings, await getLocalAiToken());
+        const result = await provider.suggest({
+          task: msg.task || 'opinion',
+          role: settings.role,
+          subject: msg.subject,
+          agency: msg.agency,
+          deadline: msg.deadline,
+          body: msg.body
+        });
+        return { ok: true, result };
+      }
       case 'REFRESH_DOCUMENTS': {
         const tabs = (await chrome.tabs.query({ url: `${BASE}/SPEED30/*` })).sort((a, b) => Number(b.active) - Number(a.active));
         for (const tab of tabs) {
@@ -143,6 +174,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       default:
         return { ok: false, error: '未知操作' };
     }
-  })().then(respond).catch(e => respond({ ok: false, error: String(e) }));
+  })().then(respond).catch(e => respond({ ok: false, error: String(e.message || e) }));
   return true;
 });

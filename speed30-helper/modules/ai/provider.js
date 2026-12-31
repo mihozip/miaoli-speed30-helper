@@ -1,3 +1,210 @@
-export class DisabledProvider{async suggest(){throw Error('AI 功能預設關閉');}}
-export class LocalProvider{constructor(endpoint){const u=new URL(endpoint);if(!['localhost','127.0.0.1','[::1]'].includes(u.hostname))throw Error('僅允許本機模型端點');this.endpoint=u.href;}async suggest(text){throw Error('本機模型介接尚待使用者設定及明確授權');}}
-export function redact(text){return String(text||'').replace(/\b[A-Z][12]\d{8}\b/g,'[身分證字號]').replace(/09\d{8}/g,'[電話]').replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[電子郵件]');}
+// AI 擴充介面：預設完全關閉；依 AGENTS.md 資安規範僅允許本機模型端點（localhost / 127.0.0.1 / [::1]），禁止將真實公文送至外部雲端 AI。
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const REQUEST_TIMEOUT_MS = 30000;
+
+export const AI_TASKS = {
+  opinion: {
+    label: '擬辦意見建議',
+    instruction: '請以臺灣國民中小學行政公文用語，依承辦職務提出 2 至 3 種簡潔可選用的擬辦意見草稿（每則一句，句尾加句號），不可捏造未提供的日期、文號或法條。'
+  },
+  summary: {
+    label: '公文摘要與待辦分析',
+    instruction: '請整理這份公文的重點摘要、待辦事項清單與重要期限提醒，僅依提供內容整理，未提供項目請註明「原函未載明」。'
+  },
+  countersign: {
+    label: '建議會辦處室',
+    instruction: '請依臺灣學校常見處室（教務處、學務處、總務處、輔導室、人事室、會計室）分析建議會辦處室與簡要理由，僅供人工參考。'
+  },
+  announcement: {
+    label: '轉校網公告草稿',
+    instruction: '請改寫為適合學校網站公告的繁體中文純文字草稿（含標題、對象、重點與期限），清楚易讀，不輸出 HTML 腳本。'
+  },
+  line: {
+    label: '轉 LINE 通知草稿',
+    instruction: '請整理為適合學校教職員 LINE 群組轉知的簡短重點通知草稿（控制在 180 字內）。'
+  },
+  approval: {
+    label: '主管批示草稿',
+    instruction: '請提供 2 則簡潔的臺灣學校主管批示參考草稿（例如「如擬」、「請相關處室配合辦理」等），僅供主管參考。'
+  }
+};
+
+export function assertLocalEndpoint(endpoint) {
+  let url;
+  try {
+    url = new URL(String(endpoint || '').trim());
+  } catch {
+    throw Error('本機模型端點網址格式不正確');
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    throw Error('本機模型端點僅支援 HTTP 或 HTTPS 協定');
+  }
+  if (!LOCAL_HOSTS.has(url.hostname.toLowerCase())) {
+    throw Error('依專案資安規範僅允許本機模型端點（localhost / 127.0.0.1 / [::1]），禁止將公文傳送至外部 AI 服務');
+  }
+  if (url.username || url.password) {
+    throw Error('端點網址不可包含帳號或密碼');
+  }
+  return url;
+}
+
+export function redactWithReport(rawText) {
+  const hits = [];
+  let text = String(rawText || '');
+  const replaceCount = (regex, token, label) => {
+    let count = 0;
+    text = text.replace(regex, () => { count++; return token; });
+    if (count > 0) hits.push({ label, count });
+  };
+  replaceCount(/\b[A-Z][12]\d{8}\b/g, '[身分證字號]', '身分證字號');
+  replaceCount(/\b09\d{2}[-\s]?\d{3}[-\s]?\d{3}\b/g, '[手機號碼]', '手機號碼');
+  replaceCount(/\b0\d{1,2}[-\s]?\d{6,8}(?:#\d{1,5})?\b/g, '[市話]', '市話號碼');
+  replaceCount(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[電子郵件]', '電子郵件');
+  replaceCount(/\b\d{10}\b/g, '[文號]', '10碼文號');
+  replaceCount(/((?:承辦人|聯絡人|連絡人|姓名)[：:]\s*)[\u4e00-\u9fff]{2,4}/g, '$1[姓名]', '聯絡人姓名');
+  return { redacted: text, hits };
+}
+
+export function redact(text) {
+  return redactWithReport(text).redacted;
+}
+
+export function buildPromptPayload({ task = 'opinion', role = '文書人員', subject = '', agency = '', deadline = '', body = '' } = {}) {
+  const spec = AI_TASKS[task] || AI_TASKS.opinion;
+  const raw = [
+    `承辦職務：${String(role || '文書人員').slice(0, 30)}`,
+    subject ? `公文主旨：${String(subject).slice(0, 400)}` : '',
+    agency ? `來文機關：${String(agency).slice(0, 120)}` : '',
+    deadline ? `辦理期限：${String(deadline).slice(0, 60)}` : '',
+    body ? `說明摘錄：${String(body).slice(0, 2000)}` : ''
+  ].filter(Boolean).join('\n');
+  const { redacted, hits } = redactWithReport(raw);
+  return {
+    task,
+    taskLabel: spec.label,
+    system: '你是臺灣各級學校行政文書輔助助手，請一律使用繁體中文與臺灣學校行政用語，只產出供人工核對之建議草稿。',
+    user: `${spec.instruction}\n\n以下為已去識別化之公文摘要：\n${redacted}`,
+    redactedPreview: redacted,
+    redactedHits: hits
+  };
+}
+
+export class DisabledProvider {
+  async testConnection() {
+    throw Error('AI 功能預設關閉');
+  }
+  async suggest() {
+    throw Error('AI 功能預設關閉');
+  }
+}
+
+export class LocalProvider {
+  constructor(endpoint, { protocol = 'ollama', model = 'gemma3:4b', token = '' } = {}) {
+    const parsed = assertLocalEndpoint(endpoint);
+    this.baseUrl = parsed.href.replace(/\/+$/, '');
+    this.protocol = protocol === 'openai-local' ? 'openai-local' : 'ollama';
+    this.model = String(model || '').trim() || 'gemma3:4b';
+    this.token = String(token || '').trim();
+  }
+
+  headers() {
+    const h = { 'Content-Type': 'application/json' };
+    if (this.token) h.Authorization = `Bearer ${this.token}`;
+    return h;
+  }
+
+  async testConnection(fetchImpl = globalThis.fetch) {
+    if (typeof fetchImpl !== 'function') throw Error('找不到 fetch 介面');
+    const path = this.protocol === 'openai-local'
+      ? (this.baseUrl.endsWith('/v1') ? '/models' : '/v1/models')
+      : '/api/tags';
+    const url = `${this.baseUrl}${path}`;
+    assertLocalEndpoint(url);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetchImpl(url, { method: 'GET', headers: this.headers(), signal: controller.signal });
+      if (!res.ok) throw Error(`本機模型服務回應 HTTP ${res.status}`);
+      const json = await res.json();
+      const models = this.protocol === 'openai-local'
+        ? (json?.data || []).map(m => m.id).filter(Boolean)
+        : (json?.models || []).map(m => m.name).filter(Boolean);
+      return { ok: true, protocol: this.protocol, endpoint: this.baseUrl, models: models.slice(0, 20) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async suggest(input, fetchImpl = globalThis.fetch) {
+    if (typeof fetchImpl !== 'function') throw Error('找不到 fetch 介面');
+    const payload = typeof input === 'string'
+      ? buildPromptPayload({ task: 'opinion', subject: input })
+      : buildPromptPayload(input);
+    if (!payload.redactedPreview.trim()) throw Error('缺少可分析的公文摘要內容');
+
+    const isOpenAi = this.protocol === 'openai-local';
+    const path = isOpenAi
+      ? (this.baseUrl.endsWith('/v1') ? '/chat/completions' : '/v1/chat/completions')
+      : '/api/chat';
+    const url = `${this.baseUrl}${path}`;
+    assertLocalEndpoint(url);
+
+    const requestBody = isOpenAi
+      ? {
+        model: this.model,
+        temperature: 0.3,
+        messages: [
+          { role: 'system', content: payload.system },
+          { role: 'user', content: payload.user }
+        ]
+      }
+      : {
+        model: this.model,
+        stream: false,
+        messages: [
+          { role: 'system', content: payload.system },
+          { role: 'user', content: payload.user }
+        ]
+      };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const res = await fetchImpl(url, {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify(requestBody),
+        signal: controller.signal
+      });
+      if (!res.ok) throw Error(`本機模型呼叫失敗（HTTP ${res.status}）`);
+      const data = await res.json();
+      const content = isOpenAi
+        ? String(data?.choices?.[0]?.message?.content || '').trim()
+        : String(data?.message?.content || data?.response || '').trim();
+      if (!content) throw Error('本機模型未回傳有效文字內容');
+      return {
+        ok: true,
+        isDraft: true,
+        provider: this.protocol,
+        model: this.model,
+        task: payload.task,
+        taskLabel: payload.taskLabel,
+        label: `AI 建議草稿（本機 ${this.model}，請人工核對）`,
+        content,
+        redactedHits: payload.redactedHits
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+export function createProvider(settings = {}, token = '') {
+  if (!settings?.aiEnabled) return new DisabledProvider();
+  return new LocalProvider(settings.aiEndpoint || 'http://127.0.0.1:11434', {
+    protocol: settings.aiProtocol || 'ollama',
+    model: settings.aiModel || 'gemma3:4b',
+    token
+  });
+}

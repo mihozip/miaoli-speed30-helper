@@ -5,6 +5,7 @@ import {inspectCountersign, openDocument, previewDocument} from '../adapters/mia
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {isEditorPage} from './page-detector.js';
 import {loadTemplates, saveTemplates, recommendTemplates} from '../modules/templates/templates.js';
+import {AI_TASKS, buildPromptPayload} from '../modules/ai/provider.js';
 import {getSettings, setSettings} from '../shared/storage.js';
 import {attachmentNames as rename} from '../modules/attachments/naming.js';
 import {deadlineStatus} from '../shared/utils.js';
@@ -514,6 +515,7 @@ export function mountToolbar() {
               <button type="button" data-action="templates">常用範本</button>
               <button type="button" data-action="countersign">快速會辦</button>
               <button type="button" data-action="summary">公文摘要</button>
+              <button type="button" data-action="ai">AI 建議（本機）</button>
               <button type="button" data-action="subject" class="secondary">複製主旨</button>
             </div>
           </div>
@@ -758,6 +760,111 @@ export function mountToolbar() {
       msg.textContent = action === 'calendar'
         ? '已開啟轉換預覽頁並暫帶摘要欄位；請確認活動日期後自行下載 ICS。'
         : '已開啟轉換預覽頁並暫帶摘要欄位；請確認公告草稿（不自動發布）。';
+      return;
+    }
+
+    if (action === 'ai') {
+      if (doc.restricted) {
+        msg.textContent = '偵測到密件或限閱標記，依資安規定禁止送交任何 AI 模型。';
+        return;
+      }
+      if (!settings.aiEnabled) {
+        switchTab(root, 'sign');
+        const info = document.createElement('p');
+        info.className = 'meta';
+        info.textContent = '本機 AI 功能目前為關閉狀態（預設不連線任何模型）。\n如需使用，請至擴充功能「個人設定」啟用並設定本機模型端點（如 Ollama 或 LM Studio，禁止外送外部雲端 AI）。';
+        drawer.append(info);
+        drawer.hidden = false;
+        msg.textContent = '本機 AI 尚未啟用；所有核心功能不受影響。';
+        return;
+      }
+      switchTab(root, 'sign');
+      const heading = document.createElement('h3');
+      heading.textContent = '本機 AI 建議草稿（送出前去識別化確認）';
+      const taskSelect = document.createElement('select');
+      taskSelect.setAttribute('aria-label', 'AI 任務類型');
+      for (const [k, v] of Object.entries(AI_TASKS)) taskSelect.append(new Option(v.label, k));
+      const previewBox = document.createElement('textarea');
+      previewBox.readOnly = true;
+      previewBox.setAttribute('aria-label', '去識別化傳送預覽');
+      const redactHint = document.createElement('p');
+      redactHint.className = 'meta';
+      const resultBox = document.createElement('div');
+      resultBox.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+
+      const updatePreview = () => {
+        const built = buildPromptPayload({
+          task: taskSelect.value,
+          role: settings.role,
+          subject: doc.subject,
+          agency: doc.agency,
+          deadline: doc.deadline,
+          body: doc.body
+        });
+        previewBox.value = built.redactedPreview || '（目前畫面未擷取到公文文字）';
+        redactHint.textContent = built.redactedHits.length
+          ? `已自動去識別化：${built.redactedHits.map(h => `${h.label} ${h.count} 處`).join('、')}。請確認無敏感資訊後再送至本機端點（${settings.aiEndpoint}）。`
+          : `將傳送上述摘要至本機端點（${settings.aiEndpoint}），不外傳至外部雲端服務。`;
+      };
+      taskSelect.onchange = updatePreview;
+      updatePreview();
+
+      const runBtn = document.createElement('button');
+      runBtn.type = 'button';
+      runBtn.textContent = '確認送至本機模型產生草稿';
+      runBtn.onclick = async () => {
+        runBtn.disabled = true;
+        resultBox.replaceChildren();
+        msg.textContent = '正在呼叫本機模型產生建議草稿…';
+        try {
+          const res = await sendRuntime({
+            type: 'AI_SUGGEST',
+            task: taskSelect.value,
+            restricted: !!doc.restricted,
+            subject: doc.subject,
+            agency: doc.agency,
+            deadline: doc.deadline,
+            body: doc.body
+          });
+          if (!res?.ok) throw Error(res?.error || '本機模型呼叫失敗');
+          const tag = document.createElement('strong');
+          tag.style.fontSize = '12.5px';
+          tag.textContent = res.result.label;
+          const out = document.createElement('textarea');
+          out.value = res.result.content;
+          out.setAttribute('aria-label', 'AI 建議草稿內容');
+          const rowBtns = document.createElement('div');
+          rowBtns.className = 'row-actions';
+          const fillBtn = document.createElement('button');
+          fillBtn.type = 'button';
+          fillBtn.textContent = '預覽填入擬辦欄';
+          fillBtn.onclick = () => {
+            const target = selectedCandidate(root);
+            if (!target) { msg.textContent = '目前找不到可編輯的擬辦欄位。'; return; }
+            const r = fillOpinion(target.field, out.value, { mode: target.mode });
+            msg.textContent = r.ok ? `已填入 AI 建議草稿至「${target.label}」；請務必人工核對後再存檔或傳送。` : r.reason;
+          };
+          const cpBtn = document.createElement('button');
+          cpBtn.type = 'button';
+          cpBtn.className = 'secondary';
+          cpBtn.textContent = '複製草稿';
+          cpBtn.onclick = async () => {
+            const ok = await copyText(out.value);
+            msg.textContent = ok ? 'AI 建議草稿已複製。' : '無法存取剪貼簿。';
+          };
+          rowBtns.append(fillBtn, cpBtn);
+          resultBox.append(tag, out, rowBtns);
+          msg.textContent = '本機模型已回傳建議草稿；請人工核對，不可直接當作正式公文送出。';
+        } catch (err) {
+          msg.textContent = `本機 AI 呼叫失敗：${err.message || err}`;
+        } finally {
+          runBtn.disabled = false;
+        }
+      };
+
+      drawer.append(heading, taskSelect, previewBox, redactHint, runBtn, resultBox);
+      drawer.hidden = false;
+      msg.textContent = '請檢視上方去識別化內容，確認無誤後再按送出。';
       return;
     }
 

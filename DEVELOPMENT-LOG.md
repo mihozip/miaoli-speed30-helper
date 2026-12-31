@@ -1,5 +1,24 @@
 # 開發紀錄
 
+## v1.0.6 本機 AI API 介接（Ollama／OpenAI 相容本機端點）與去識別化預覽（2026-12-31）
+
+依使用者提出 AI API 介接需求，並嚴格遵守 `AGENTS.md`（不將真實公文傳送至外部 AI、最小權限原則）與 `REQUIREMENTS.md` 第九章，實作預設完全關閉之**本機 AI API 介接**，不對外部雲端 AI（如 OpenAI／Gemini）發起連線或儲存外部 API Key。
+
+**本次完成事項**
+
+1. **本機 AI Provider 與去識別化（`modules/ai/provider.js`）**
+   - 支援 **Ollama 原生（`/api/chat`、`/api/tags`）** 與 **OpenAI 相容本機 API（`/v1/chat/completions`、`/v1/models`，適用 LM Studio／llama.cpp／vLLM，支援選填本機 Bearer Token）**。
+   - `assertLocalEndpoint()` 嚴格鎖定 `localhost`／`127.0.0.1`／`[::1]`，主動拒絕任何外部雲端網域。
+   - 強化 `redactWithReport()`：送出前自動遮罩身分證字號、手機、市話、電子郵件、10 碼文號與聯絡人姓名並回報遮罩數量。
+   - 內建 6 種臺灣學校行政任務（擬辦意見、公文摘要、建議會辦、校網公告草稿、LINE 通知草稿、主管批示草稿），所有輸出皆固定標記 `isDraft: true` 與「AI 建議草稿」。
+2. **可選本機權限、設定頁與側邊面板流程（`manifest.json`、`shared/storage.js`、`background/service-worker.js`、`options/`、`content/toolbar.js`）**
+   - `manifest.json` 僅新增 `optional_host_permissions: ["http://127.0.0.1/*", "http://localhost/*"]`（平時零額外權限，僅使用者手動啟用本機 AI 時請求授權）；選填本機 Token 僅暫存於 `chrome.storage.session`，不落盤。
+   - 設定頁新增本機 AI 開關、協定、端點、模型名稱與「測試本機模型連線」；側邊面板新增「AI 建議（本機）」，具備密件自動阻擋、送出前去識別化內容預覽與逐次確認，並保留填入擬辦欄前之既有內容保護與預覽確認。
+
+**測試與打包**
+- `npm test` **17 項全部通過、0 失敗**（含本機 HTTP 模擬 Ollama 與 OpenAI 相容 API 伺服器實測、個資去識別化驗證與外部網域阻擋測試）。
+- 以 `python tools/build-package.py` 建立 `speed30-helper-miaoli-v1.0.6.zip`（保留 v0.4、v1.0.0～v1.0.5 安裝包）。
+
 ## v1.0.5 本機 ZIP／ODF 預覽、進階文字解析、Email／Google 日曆與範本對照卡（2026-12-31）
 
 依使用者回饋持續補強與臺南版間可安全落地的實用功能；自動按下正式歸檔／自動傳送下一關／自動決行依現行 `AGENTS.md` 與 `REQUIREMENTS.md` 資安要求保留不實作，所有正式行政行為維持人工確認。

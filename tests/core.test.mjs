@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {dateKey, rocToDate, deadlineStatus, safeFilename} from '../speed30-helper/shared/utils.js';
 import {importTemplates, exportTemplates, recommendTemplates, DEFAULT_TEMPLATES} from '../speed30-helper/modules/templates/templates.js';
 import {extractFields} from '../speed30-helper/modules/pdf/parse.js';
@@ -9,6 +10,7 @@ import {attachmentNames} from '../speed30-helper/modules/attachments/naming.js';
 import {unzipBuffer, classifyZipEntries} from '../speed30-helper/modules/attachments/zip.js';
 import {detectFileKind, extractOdfTextBlocks} from '../speed30-helper/modules/preview/viewer.js';
 import {createDraft, emailDraft} from '../speed30-helper/modules/announcement/draft.js';
+import {assertLocalEndpoint, redactWithReport, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
 import {fillOpinion} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
 import {classifyStatus} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
 import {sanitizeToken, sanitizePath} from '../speed30-helper/adapters/miaoli-speed30/diagnostics.js';
@@ -69,8 +71,9 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.0.5');
+  assert.equal(m.version, '1.0.6');
   assert.deepEqual(m.host_permissions, ['https://od30.miaoli.gov.tw/SPEED30/*']);
+  assert.deepEqual(m.optional_host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
   assert.equal(m.content_scripts[0].all_frames, true);
   assert(!m.permissions.includes('debugger'));
   assert(!m.permissions.includes('all_urls'));
@@ -201,4 +204,60 @@ test('舊版漏檢提醒：工作日、時段與不重複', async () => {
   assert.equal(await notifyIfMissed('morning', day), false);
   assert.equal(notices.length, 1);
   assert.equal(await notifyIfMissed('morning', new Date(2026, 11, 27, 12, 0)), false);
+});
+
+test('本機 AI Provider：拒絕外部雲端端點、強制去識別化與本機模擬 API 呼叫', async () => {
+  assert.throws(() => assertLocalEndpoint('https://api.openai.com/v1'), /僅允許本機模型端點/);
+  assert.throws(() => assertLocalEndpoint('https://generativelanguage.googleapis.com/v1beta'), /僅允許本機模型端點/);
+  assert.throws(() => new LocalProvider('https://example.com'), /僅允許本機模型端點/);
+  assert(createProvider({ aiEnabled: false }) instanceof DisabledProvider);
+
+  const report = redactWithReport('承辦人：王小明，文號 1150037095，身分證 A123456789，手機 0912-345-678，信箱 test@example.edu.tw');
+  assert(!report.redacted.includes('王小明'));
+  assert(!report.redacted.includes('1150037095'));
+  assert(!report.redacted.includes('A123456789'));
+  assert(!report.redacted.includes('0912-345-678'));
+  assert(!report.redacted.includes('test@example.edu.tw'));
+  assert(report.hits.length >= 5);
+
+  const received = [];
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const body = Buffer.concat(chunks).toString('utf8');
+    received.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/api/tags') return res.end(JSON.stringify({ models: [{ name: 'gemma3:4b' }] }));
+    if (req.url === '/api/chat') return res.end(JSON.stringify({ message: { content: '1. 擬依來文說明配合辦理。\n2. 擬公告周知全校教職員工。' } }));
+    if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'local-qwen' }] }));
+    if (req.url === '/v1/chat/completions') return res.end(JSON.stringify({ choices: [{ message: { content: '擬請教務處及資訊組會同研處。' } }] }));
+    res.writeHead(404).end('{}');
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const ollama = new LocalProvider(base, { protocol: 'ollama', model: 'gemma3:4b' });
+    const conn1 = await ollama.testConnection();
+    assert.equal(conn1.ok, true);
+    assert.deepEqual(conn1.models, ['gemma3:4b']);
+    const res1 = await ollama.suggest({ task: 'opinion', role: '資訊組長', subject: '虛構研習通知，承辦人：王小明，手機 0912345678' });
+    assert.equal(res1.ok, true);
+    assert.equal(res1.isDraft, true);
+    assert.match(res1.label, /AI 建議草稿/);
+    assert.match(res1.content, /擬依來文說明配合辦理/);
+    const sentOllama = received.find(r => r.url === '/api/chat');
+    assert(!sentOllama.body.includes('王小明'));
+    assert(!sentOllama.body.includes('0912345678'));
+
+    const openaiLocal = new LocalProvider(base, { protocol: 'openai-local', model: 'local-qwen', token: 'local-secret-123' });
+    const conn2 = await openaiLocal.testConnection();
+    assert.deepEqual(conn2.models, ['local-qwen']);
+    const res2 = await openaiLocal.suggest({ task: 'countersign', role: '教務主任', subject: '虛構跨處室研習活動' });
+    assert.equal(res2.isDraft, true);
+    assert.match(res2.content, /資訊組/);
+    const sentOpenAi = received.find(r => r.url === '/v1/chat/completions');
+    assert.equal(sentOpenAi.auth, 'Bearer local-secret-123');
+  } finally {
+    await new Promise(r => server.close(r));
+  }
 });

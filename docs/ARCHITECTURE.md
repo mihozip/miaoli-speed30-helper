@@ -30,3 +30,9 @@ v1.0.1 的「重新整理」由 Popup 透過背景服務向已開啟的 SPEED30 
 - 新增 `modules/attachments/zip.js`（純原生 `DecompressionStream` 解壓與 `.di`/`.sw` 濾除）與 `modules/preview/viewer.js`（PDF Canvas、ODF XML 安全 DOM 渲染與受管 ObjectURL 圖片預覽）。
 - 擴充 `modules/pdf/parse.js`（`readPDFBytes`、寬字距與開會通知單欄位、安全網址擷取）、`modules/announcement/draft.js`（`emailDraft` 與收件人正規化）及 `modules/calendar/ics.js`（`LOCATION` 與 `googleCalendarUrl`）。
 - 側邊面板套用範本後若有分類號／案次號／決行層級／會辦設定，顯示唯讀對照卡供人工輸入核對。
+
+## v1.0.6
+
+- `modules/ai/provider.js` 實作 `LocalProvider`（僅允許 `localhost`/`127.0.0.1`/`[::1]`，支援 Ollama `/api/chat` 與 OpenAI 相容本機 `/v1/chat/completions`）與 `redactWithReport()` 去識別化遮罩報告。
+- `manifest.json` 僅增設 `optional_host_permissions`（`http://127.0.0.1/*`、`http://localhost/*`），不申請任何外部 AI 網域；背景服務提供 `AI_TEST_LOCAL` 與 `AI_SUGGEST` 代理並拒絕密件與外部網域。
+- 側邊面板「AI 建議（本機）」與設定頁完整支援本機連線測試、去識別化預覽、逐次人工確認及標示「AI 建議草稿」。

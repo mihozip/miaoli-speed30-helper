@@ -47,10 +47,18 @@ test('未封裝擴充功能實際載入及清單預擬辦／側邊面板／Edito
     await page.goto(`${base}/options/index.html`);
     await page.locator('#templateList option').first().waitFor();
     assert.equal(await page.locator('#templateList option').count(), 24);
+    assert.equal(await page.locator('#aiEnabled').isChecked(), false);
     await page.locator('#role').selectOption('資訊組長');
     await page.locator('#saveSettings').click();
     const settings = await page.evaluate(() => chrome.storage.local.get('speed30Settings'));
     assert.equal(settings.speed30Settings.role, '資訊組長');
+    assert.equal(settings.speed30Settings.aiEnabled, false);
+    // 驗證外部雲端 AI 端點會被設定頁直接阻擋
+    await page.locator('#aiEndpoint').fill('https://api.openai.com/v1');
+    await page.locator('#saveSettings').click();
+    assert.match(await page.locator('#aiStatus').textContent(), /僅允許本機模型端點/);
+    await page.locator('#aiEndpoint').fill('http://127.0.0.1:11434');
+    await page.locator('#saveSettings').click();
 
     const site = 'https://od30.miaoli.gov.tw/SPEED30/';
     await page.route(site + '**', route => {

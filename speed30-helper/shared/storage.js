@@ -1,7 +1,19 @@
-import {LOG_KEY, CACHE_KEY, CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY, SETTINGS_KEY, TEMPLATE_KEY} from './constants.js';
+import {
+  LOG_KEY, CACHE_KEY, CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY,
+  LOCAL_AI_TOKEN_KEY, SETTINGS_KEY, TEMPLATE_KEY
+} from './constants.js';
 import {dateKey, periodOf, isWeekday} from './utils.js';
 
 const PENDING_DRAFT_TTL_MS = 30 * 60 * 1000;
+
+export const DEFAULT_SETTINGS = {
+  role: '文書人員',
+  panelSide: 'right',
+  aiEnabled: false,
+  aiProtocol: 'ollama',
+  aiEndpoint: 'http://127.0.0.1:11434',
+  aiModel: 'gemma3:4b'
+};
 
 export async function recordCheck(source, extra = {}, now = new Date()) {
   const o = await chrome.storage.local.get(LOG_KEY), log = o[LOG_KEY] || {}, key = dateKey(now);
@@ -43,13 +55,27 @@ export async function clearPendingOpinionDraft() {
 export async function clearDocuments() {
   await chrome.storage.session.remove([CACHE_KEY, 'speed30Marks', CONVERTER_DRAFT_KEY, PENDING_DRAFT_KEY]);
 }
+export async function getLocalAiToken() {
+  const o = await chrome.storage.session.get(LOCAL_AI_TOKEN_KEY);
+  return String(o[LOCAL_AI_TOKEN_KEY] || '');
+}
+export async function setLocalAiToken(token) {
+  const cleaned = String(token || '').trim().slice(0, 300);
+  if (!cleaned) await chrome.storage.session.remove(LOCAL_AI_TOKEN_KEY);
+  else await chrome.storage.session.set({ [LOCAL_AI_TOKEN_KEY]: cleaned });
+}
 export async function getSettings() {
   const o = await chrome.storage.local.get(SETTINGS_KEY);
-  return { role: '文書人員', aiEnabled: false, panelSide: 'right', ...(o[SETTINGS_KEY] || {}) };
+  return { ...DEFAULT_SETTINGS, ...(o[SETTINGS_KEY] || {}) };
 }
 export async function setSettings(value) {
   const current = await getSettings();
-  await chrome.storage.local.set({ [SETTINGS_KEY]: { ...current, ...value, aiEnabled: false } });
+  const next = { ...current, ...value };
+  next.aiEnabled = !!next.aiEnabled;
+  next.aiProtocol = next.aiProtocol === 'openai-local' ? 'openai-local' : 'ollama';
+  next.aiEndpoint = String(next.aiEndpoint || DEFAULT_SETTINGS.aiEndpoint).trim().slice(0, 200);
+  next.aiModel = String(next.aiModel || DEFAULT_SETTINGS.aiModel).trim().slice(0, 120);
+  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
 }
 export async function getTemplates() { const o = await chrome.storage.local.get(TEMPLATE_KEY); return o[TEMPLATE_KEY]; }
 export async function setTemplates(value) { await chrome.storage.local.set({ [TEMPLATE_KEY]: value }); }

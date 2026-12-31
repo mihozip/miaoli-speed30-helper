@@ -50,3 +50,15 @@ npm test 共 13 項通過。清單翻頁維持待辦讀取且無工具列。Chro
 - Email 轉寄草稿（`【最速件】` 標註、全形逗號收件人正規化、`mailto:` 格式）與 Google 日曆連結／含 `LOCATION` 之 `.ics` 驗證。
 
 限制：尚未於苗栗正式站授權帳號實機驗證。
+
+## v1.0.6
+
+測試日期：2026-12-31。命令：`npm test`。結果：**17 項通過、0 失敗**。
+
+新增與擴充之離線驗證項目：
+- 驗證 `manifest.json` 維持最小權限且 `optional_host_permissions` 僅限 `127.0.0.1`／`localhost`。
+- 驗證 `assertLocalEndpoint`／`LocalProvider` 與設定頁均直接拒絕外部雲端端點（如 `api.openai.com`、`generativelanguage.googleapis.com`）。
+- 驗證 `redactWithReport` 完整遮罩聯絡人姓名、10 碼文號、身分證字號、手機與電子郵件。
+- 建立本機模擬 HTTP API 伺服器，實測 Ollama（`/api/tags`、`/api/chat`）與 OpenAI 相容本機端點（`/v1/models`、`/v1/chat/completions` + Bearer Token），確認送出內容已完成去識別化且回應標記為 `AI 建議草稿`。
+
+限制：尚未於安裝真實 Ollama／LM Studio 模型之環境與苗栗正式站實機驗證。
