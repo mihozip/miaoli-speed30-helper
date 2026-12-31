@@ -1,5 +1,19 @@
 # 開發紀錄
 
+## AGY 接手紀錄（2026-12-31）
+
+目前停在 master 的 v1.0.2 程式提交 `3317b6b`。載入目錄為 `speed30-helper/`，安裝包為 `speed30-helper-miaoli-v1.0.2.zip`。v0.4 基準為 `966fad1`。此輪僅記錄交接，未變更程式或重建安裝包。
+
+**現場回饋**　使用者只確認舊版能讀到待辦數量及主旨。其餘欄位、篩選、排序、關注及簽辦工具曾回報無效。尚未收到新版清單與編輯頁的去識別化診斷，v1.0.2 未完成正式站驗收。
+
+**已做修正**　v1.0.1 加入 Kendo 欄位代碼候選與「複製欄位診斷」。v1.0.2 將浮動工具列限定於 `/SPEED30/SUPERDESK/SUPERDESK/Editor`。清單頁仍讀取待辦，沒有浮動按鈕屬預期行為。上次 `npm test` 13 項通過，Editor 測試使用 Playwright 攔截請求並回傳虛構頁面，詳見 docs/TEST-REPORT.md。
+
+**接續順序**
+
+1. 依 AGENTS.md 讀取專案文件，核對 Git 狀態。優先確認新版由清單進入 Editor 時是否出現工具列、返回後是否消失。分別核對兩頁的「複製欄位診斷」，只使用去識別化結構。
+2. 工具列未顯示時先查 `content/page-detector.js` 與 `content/runtime.js`。若顯示但不能填寫，核對 `adapters/miaoli-speed30/editor.js` 與 `selectors.js` 的同源框架及唯一可編輯欄位。清單缺欄則查 `grid.js` 與 `popup/popup.js`。上述路徑均相對於載入目錄。
+3. 快速會辦目前只有人工操作提示，附件整理提供命名建議，原站附件下載與 DocNet 回寫尚未確認。其餘項目見 TODO.md 與 docs/PENDING-VERIFICATION.md。用虛構資料補回歸案例，執行 `npm test` 後再以 `python tools/build-package.py` 打包。不得將真實公文放入 Git 或外送 AI，正式行政操作保留人工確認。
+
 日期：2026-12-31。所有 `[x]` 為離線模擬及單元測試結果，苗栗正式站未登入或驗證。
 
 ## 基準與研究
