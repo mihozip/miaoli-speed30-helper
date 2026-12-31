@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT / "speed30-helper/manifest.json").read_text(encoding="utf-8"))["version"]
 OUTPUT = ROOT / f"speed30-helper-miaoli-v{VERSION}.zip"
 INCLUDE = [
-    "README.md", "INSTALL.md", "USER-GUIDE.md", "SECURITY.md", "PRIVACY.md",
+    "LICENSE", "README.md", "INSTALL.md", "USER-GUIDE.md", "SECURITY.md", "PRIVACY.md",
     "THIRD-PARTY-NOTICES.md", "CHANGELOG.md", "docs/TEST-REPORT.md",
     "docs/PENDING-VERIFICATION.md",
 ]

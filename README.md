@@ -1,9 +1,113 @@
-# SPEED30 公文小助手｜苗栗縣學校版 v1.0.10
+# SPEED30 公文小助手｜苗栗縣學校版（v1.0.10）
 
-本專案提供 Chrome／Edge Manifest V3 擴充功能，服務苗栗縣學校行政同仁。擴充功能原始碼及可載入目錄在 `speed30-helper/`；原 v0.4 ZIP 與解壓後程式保留在根目錄及 `backups/`。本版離線測試通過，苗栗正式站介接項目列於 `docs/PENDING-VERIFICATION.md`。
+專為苗栗縣各級學校行政人員設計的 **Chrome / Microsoft Edge（Manifest V3）** 瀏覽器擴充功能，適用苗栗縣 SPEED30 公文管理整合系統（`https://od30.miaoli.gov.tw/SPEED30/*`）。
 
-主要功能：手動待辦數量檢查、上下午檢查紀錄及漏檢提醒；直接嵌入 SPEED30 介面的原廠藍白風工具條與公文列「預擬辦／讀明細」快捷鈕；可見公文清單、期限標示與篩選；可收合工作抽屜（清單預擬辦帶入 Editor、範本草稿、行政欄位對照卡與人工確認填入）；本機 PDF／公文 ZIP 解壓與頁內預覽（PDF／ODF／圖片）、純文字與開會通知單解析、公告／LINE／Email 草稿、Google 日曆與 ICS；人工歸檔核對；去識別化欄位診斷；選配且預設關閉之**本機 AI API 介接**（僅支援 Ollama／LM Studio 等本機端點，禁止外送外部雲端 AI）。正式儲存、簽核、決行、發文、歸檔及公告發布均由使用者在原系統操作。
+> **重要說明**：目前所有自動化測試（17 項）皆於離線模擬站與 Playwright 環境通過；部分苗栗正式站欄位、DocNet 回寫、原站附件下載端點及實際簽辦流程仍列於 [docs/PENDING-VERIFICATION.md](docs/PENDING-VERIFICATION.md) **待實機驗證**。所有正式存檔、簽核、會辦送出、決行、歸檔與校網公告發布，一律保留承辦人於原系統人工確認。
 
-安裝見 [INSTALL.md](INSTALL.md)，使用見 [USER-GUIDE.md](USER-GUIDE.md)，測試見 [docs/TEST-REPORT.md](docs/TEST-REPORT.md)。
+---
 
-開發測試：`npm ci --ignore-scripts`、`npx playwright install chromium`，再執行 `npm test`。離線站：`python -m http.server 8000 --directory simulator`，開啟 `http://localhost:8000/SPEED30/`。模擬站不會連接正式系統。
+## 快速安裝（3 分鐘完成）
+
+### 方式一：直接下載安裝包（推薦，免用 Git）
+1. 前往本專案 **[Releases 頁面](https://github.com/mihozip/miaoli-speed30-helper/releases/latest)**，下載最新版的 **`speed30-helper-miaoli-v1.0.10.zip`**。
+2. 將 ZIP 解壓縮到電腦中固定的資料夾（例如 `D:\speed30-helper-miaoli`，**之後請勿刪除或移動該資料夾**）。
+3. 開啟瀏覽器擴充功能管理頁：
+   - **Chrome**：網址列輸入 `chrome://extensions/`
+   - **Edge**：網址列輸入 `edge://extensions/`
+4. 開啟 **「開發人員模式」**。
+5. 點擊 **「載入未封裝項目」**，選擇解壓縮後的 **`speed30-helper`** 資料夾（內含 `manifest.json` 那一層）。
+6. 將「SPEED30 公文小助手」釘選在瀏覽器工具列上，重新整理苗栗公文系統即可開始使用。
+
+> **日後更新方式**：下載新版 ZIP 解壓覆蓋原資料夾，再到 `chrome://extensions/` 點一下擴充功能的 **「重新載入（↻）」** 即可，已設定的職務與自訂範本會保留。
+
+### 方式二：開發者使用 Git
+```bash
+git clone https://github.com/mihozip/miaoli-speed30-helper.git
+cd miaoli-speed30-helper
+```
+在擴充功能管理頁選擇 `speed30-helper/` 目錄載入。
+
+---
+
+## 日常使用指南
+
+### 1. 初次設定（全部同頁跳出，不開新分頁）
+- 登入苗栗 SPEED30（`https://od30.miaoli.gov.tw/SPEED30/#`）後，公文表格正上方會出現與原站風格一致的藍白 **「公文小助手」工具條**。
+- 點選 **「設定與範本」**，會在目前頁面中央跳出設定視窗：
+  - 在 **「個人設定」** 選擇您的職務（內建校長、各處室主任、各組長、文書人員等 14 種職務）與抽屜停靠側（左／右），點 **「儲存設定並套用」**。
+  - 在 **「簽辦範本」** 可管理 24 筆預設範本，自訂關鍵字、擬辦文字、建議分類號／案次號／決行層級／會辦單位，並支援 **JSON 匯出／匯入** 與校內同仁分享。
+  - 按 `Esc` 或點擊背景即可關閉，立即回到公文畫面。
+
+### 2. 待辦清單頁：直接預擬辦與讀明細
+- 每筆一般公文旁會顯示 **「預擬辦」** 與 **「讀明細」** 快捷按鈕（密件列則自動標示為 **「密件（不自動擷取）」**）。
+- 點選 **「預擬辦」** 會展開側邊工作抽屜並鎖定該筆公文：
+  1. 可按 **「讀原站明細」** 檢視原站滑出說明摘要。
+  2. 直接點選推薦範本並微調擬辦草稿。
+  3. 按 **「開啟公文並帶入草稿」** 進入 Editor 畫面；進入後抽屜頂部會顯示剛才的預擬辦草稿與文號核對提示，核對原文後點一下 **「確認填入擬辦欄」** 即可完成填入。
+
+### 3. 公文編輯頁（Editor）：快速擬辦、會辦與附件整理
+- 進入 `/SPEED30/SUPERDESK/SUPERDESK/Editor` 後，頁面頂部會出現編輯專用原生風按鈕列：
+  - **快速擬辦／常用範本**：依主旨推薦範本，填入前一律顯示預覽，若欄位已有文字會再次確認不直接覆蓋；套用含檔號或決行設定的範本時，同步顯示唯讀 **「行政欄位對照卡」**。
+  - **會辦核對**：唯讀偵測原站會辦控制項並整理範本建議會辦處室（一鍵複製，不自動送出會辦）。
+  - **附件整理**：列出偵測到的來文／參考附件並依規則產生建議檔名。
+  - **轉公告／日曆**：自動暫帶非密件摘要並在 **同頁視窗** 跳出轉換工具。
+
+### 4. 同頁「公文轉換／ZIP」與「歸檔核對」
+- 點選工具條的 **「公文轉換／ZIP」**（不開新分頁）：
+  - **匯入本機 PDF／公文 ZIP 壓縮包**：純本機解壓 ZIP、自動濾除 `.di`/`.sw` 與重複本文 PDF、自動解析欄位與建議檔名。
+  - **頁內安全預覽**：免先下載開外部軟體，直接在視窗內預覽 **PDF、ODT、ODS、ODP 與圖片**。
+  - **直接貼上純文字**：支援寬字距標籤、開會通知單與內文網址自動擷取。
+  - **一鍵草稿輸出**：產生無障礙 HTML 公告預覽、LINE 通知草稿、Email 轉寄草稿（含速別標註）、Google 日曆連結與 `.ics` 檔。
+- 點選 **「歸檔核對」**：在同頁檢視待歸檔案件、核對欄位完整性、逐筆在原站開啟並標記人工核對（不自動按下正式歸檔）。
+
+### 5. 每日漏檢提醒（工具列圖示 Popup）
+- 點瀏覽器右上角擴充功能圖示可查看 **上午（08:00–12:00）／下午（12:00–16:00）公文檢查紀錄**，亦可手動點 **「背景讀取待辦」**。
+- 週一至週五 12:00 與 16:00 若當日對應時段未檢查公文，將跳出桌面提醒通知，點擊通知可直接開啟公文系統。
+
+### 6. 選配進階：本機 AI 輔助草稿（預設關閉與收納）
+- 一般使用完全不需設定 AI；設定視窗中預設為收合狀態，未啟用時工具條亦隱藏 AI 按鈕。
+- 有需要時可展開 **「進階選配：本機 AI 模型擴充」**，介接個人電腦本機執行的 **Ollama** 或 **LM Studio（OpenAI 相容本機 API）**，送出前會自動去識別化（遮罩身分證、手機、市話、Email、10 碼文號與聯絡人姓名）並經逐次預覽確認；依資安原則禁止外送至外部雲端 AI。
+
+---
+
+## 資安與隱私承諾
+
+- **最小權限**：僅要求 `storage`、`alarms`、`notifications` 與苗栗 SPEED30 單一網域（`https://od30.miaoli.gov.tw/SPEED30/*`）；不使用 `debugger`、`all_urls`、`cookies`、`nativeMessaging` 或任何外部 AI 網域。
+- **不碰憑證與帳密**：絕不讀取自然人憑證 PIN、帳號密碼或 Session Cookie，不繞過登入或刻意延長 Session。
+- **密件保護與不落盤**：偵測到密件／限閱即停止擷取；公文摘要與暫存草稿僅放 `chrome.storage.session`，登出即清除。
+- **人工確認原則**：不自動存檔、不自動簽核、不自動傳送會辦、不自動決行、不自動正式歸檔、不自動公開校網公告。
+- 詳見 [SECURITY.md](SECURITY.md) 與 [PRIVACY.md](PRIVACY.md)。
+
+---
+
+## 苗栗正式站欄位診斷回報
+
+若在苗栗正式站遇到某些欄位無法辨識，可在工具條按一下 **「欄位診斷」**（或於 Popup 點 **「複製欄位診斷」**）。診斷內容**只包含表頭名稱、欄位代碼、框架結構與控制項數量**，會自動遮蔽 3 碼以上數字，絕不含公文主旨、本文、檔名或個人姓名；提供前請先自行檢視確認無個資。
+
+---
+
+## 開發測試與離線模擬站
+
+```bash
+npm ci --ignore-scripts
+npx playwright install chromium
+npm test
+```
+
+啟動 24 筆虛構公文離線模擬站：
+```bash
+python -m http.server 8000 --directory simulator
+# 瀏覽器開啟 http://localhost:8000/SPEED30/
+```
+
+---
+
+## 相關文件與授權
+
+- 安裝說明：[INSTALL.md](INSTALL.md)
+- 操作手冊：[USER-GUIDE.md](USER-GUIDE.md)
+- 版本紀錄：[CHANGELOG.md](CHANGELOG.md)
+- 測試報告：[docs/TEST-REPORT.md](docs/TEST-REPORT.md)
+- 待實機驗證項目：[docs/PENDING-VERIFICATION.md](docs/PENDING-VERIFICATION.md)
+- 第三方程式與開源致謝：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- 授權條款：本專案採 [MIT License](LICENSE)；隨附之 PDF.js（`assets/vendor/pdf.min.js`）依 Apache License 2.0 授權。
