@@ -1,5 +1,11 @@
 # 開發紀錄
 
+## v1.3.3 正式打包與發佈（2027-01-01）
+
+- 升版至 `1.3.3`，同步更新 `manifest.json`、`CHANGELOG.md`、`README.md`、`INSTALL.md`、`TODO.md`、`docs/STORE-SUBMISSION-GUIDE.md` 與版本斷言測試。
+- 彙整本版更新：`Extension context invalidated` 重載失效防護、圖示型欄位與首頁登入偵測、決行歸檔註記與「送歸檔」拆離、選配「輔助自動歸檔（預設關閉＋風險警訊確認＋文號空值中止＋空清單連續兩次確認＋未確認移出暫停）」、以及本機 Ollama 創簽稿（公文本文・試用功能，與簽核意見欄嚴格分流）。
+- 重新執行 `npm test` **23 項全部通過、0 失敗**；產出 `speed30-helper-miaoli-v1.3.3.zip`（869,473 bytes）、`store-assets/speed30-helper-miaoli-v1.3.3-store.zip`（830,246 bytes）及 `docs/SPEED30-Helper-Miaoli-Guide.pdf`，發佈 GitHub Release `v1.3.3`（隨附 `Miaoli-SPEED30-Updater.cmd`、`miaoli-helper.ico` 與 PDF 手冊）。
+
 ## 採納第二次程式審查 3 項建議（空清單雙重確認、創簽稿結果區隱藏與 DocNet 提醒）（2027-01-01）
 
 依外部程式審查對 `ffcc87d` 之回饋修正：

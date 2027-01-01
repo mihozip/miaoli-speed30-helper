@@ -88,7 +88,7 @@ function makeStoredZip(files) {
 test('Manifest V3 與最小權限', () => {
   const m = JSON.parse(readFileSync('speed30-helper/manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '1.3.2');
+  assert.equal(m.version, '1.3.3');
   assert.equal(m.author, '苗栗縣永貞國小彭智標');
   assert.deepEqual(Object.keys(m.icons).sort(), ['128', '16', '32', '48']);
   for (const rel of Object.values(m.icons)) {
@@ -560,7 +560,7 @@ test('storage.js：擴充功能重載失效（Extension context invalidated）�
       runtime: {
         id: undefined,
         getURL: () => { throw new Error('Extension context invalidated.'); },
-        getManifest: () => ({ version: '1.3.2' })
+        getManifest: () => ({ version: '1.3.3' })
       },
       storage: {
         local: {
@@ -596,7 +596,7 @@ test('storage.js：擴充功能重載失效（Extension context invalidated）�
       runtime: {
         id: 'mock-id',
         getURL: () => 'chrome-extension://mock-id/',
-        getManifest: () => ({ version: '1.3.2' })
+        getManifest: () => ({ version: '1.3.3' })
       },
       storage: {
         local: {
