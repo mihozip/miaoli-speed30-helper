@@ -1,7 +1,7 @@
 import {SELECTORS, isVisible} from './selectors.js';
 import {
   findArchiveAction, findToolbarArchiveAction,
-  hasDecisionArchiveNote, isDecisionPending, isArchiveStatusText
+  hasDecisionArchiveNote, hasDecisionWithoutNote, isDecisionPending, isArchiveStatusText
 } from './workflow.js';
 import {text} from '../../shared/utils.js';
 
@@ -147,7 +147,7 @@ function extractDecisionValue(cell) {
     for (const attr of ['title', 'aria-label', 'data-original-title', 'data-title']) {
       const hint = text(el.getAttribute?.(attr));
       if (!hint || ARCHIVE_BUTTON_ONLY_HINT.test(hint)) continue;
-      if (hasDecisionArchiveNote(hint) || isDecisionPending(hint)) return hint;
+      if (hasDecisionArchiveNote(hint) || hasDecisionWithoutNote(hint) || isDecisionPending(hint)) return hint;
     }
   }
   return null;
@@ -257,10 +257,11 @@ export function readGrid(root = document) {
     const merged = !!(row.querySelector('.gi-combine') || lockedRow?.querySelector?.('.gi-combine'));
     const decisionDone = hasDecisionArchiveNote(decision);
     const decisionPending = isDecisionPending(decision);
-    const archiveReady = decisionDone || (!decisionPending && isArchiveStatusText(rawStatus));
+    const decisionOnly = hasDecisionWithoutNote(decision);
+    const archiveReady = decisionDone || (!decisionPending && !decisionOnly && isArchiveStatusText(rawStatus));
     const hasRowCheckbox = !!(lockedRow?.querySelector?.('input[type="checkbox"]') || row.querySelector('input[type="checkbox"]'));
     const hasArchiveLink = !!(findArchiveAction(lockedRow) || findArchiveAction(row) || (toolbarArchive && hasRowCheckbox));
-    const status = rawStatus || (decisionDone ? '決行存查' : null);
+    const status = rawStatus || (decisionDone ? '決行存查' : decisionOnly ? '已決行待確認註記' : null);
     return {
       id: number || row.getAttribute('data-uid') || row.getAttribute('data-id') || String(index + 1),
       subject,

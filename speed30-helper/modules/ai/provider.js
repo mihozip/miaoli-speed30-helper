@@ -6,6 +6,8 @@ const TASK_MAX_TOKENS = {
   auto: 300,
   opinion: 240,
   approval: 300,
+  composeMemo: 600,
+  composeLetter: 680,
   line: 220,
   countersign: 300,
   summary: 360,
@@ -40,8 +42,24 @@ export const AI_TASKS = {
   line: {
     label: '轉 LINE 通知草稿',
     instruction: '請以「本校承辦處室」口吻整理為適合校內教職員 LINE 群組轉知的簡短重點通知草稿（純文字、控制在 180 字內、不要用「貴校」）。'
+  },
+  composeMemo: {
+    label: '創簽草稿（試用：主旨／說明／擬辦）',
+    instruction: '你是臺灣國中小行政人員，要起草一份陳核本校主管／校長的內部「簽」（試用草稿）。請嚴格依以下三段標題輸出乾淨純文字（嚴禁 Markdown 星號或井字號，切勿捏造未提供的日期、金額、文號或法條，未提供者請以「（請填寫）」標示）：\n主旨：一句簡明概括簽陳事項與目的，句尾依公文體例用「，請核示。」或「，簽請核示。」\n說明：\n一、敘明緣起、依據或背景。\n二、敘明辦理方式、時間地點或經費／配合事項（可依需求列一至三點）。\n擬辦：提出具體請示或執行建議（例如「如奉核可，擬依說明辦理…」），句尾加句號。'
+  },
+  composeLetter: {
+    label: '創稿／函草稿（試用：主旨／說明／辦法）',
+    instruction: '你是臺灣國中小行政人員，要起草一份以本校名義對外行文之「函」稿（試用草稿）。請嚴格依以下三段標題輸出乾淨純文字（嚴禁 Markdown 星號或井字號，切勿捏造未提供的日期、金額、文號或法條，未提供者請以「（請填寫）」標示）：\n主旨：一句簡明概括發文事項，句尾依受文對象使用「，請查照。」「，請查照惠辦。」或「，敬請核示。」\n說明：\n一、敘明依據或緣由。\n二、敘明活動、填報或配合事項重點（可依需求列一至三點）。\n辦法：敘明請受文對象協助或配合之具體作法（若無則寫「無。」或省略冗詞，保留段落標題）。'
   }
 };
+
+// 右欄「簽核意見／核稿／摘要」與「公文本文（創簽稿）」嚴格分流，避免將本文誤填入簽核意見欄。
+export const OPINION_AI_TASKS = Object.fromEntries(
+  Object.entries(AI_TASKS).filter(([k]) => k !== 'composeMemo' && k !== 'composeLetter')
+);
+export const COMPOSE_AI_TASKS = Object.fromEntries(
+  Object.entries(AI_TASKS).filter(([k]) => k === 'composeMemo' || k === 'composeLetter')
+);
 
 export function assertLocalEndpoint(endpoint) {
   let url;
@@ -154,10 +172,34 @@ export function extractDraftOptions(aiText) {
   return options;
 }
 
-export function buildPromptPayload({ task = 'auto', role = '文書人員', subject = '', agency = '', deadline = '', body = '', priorOpinions = [] } = {}) {
+export function parseComposeSections(aiText) {
+  const lines = String(aiText || '').replace(/\r\n/g, '\n').split('\n');
+  const sections = [];
+  let current = null;
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    const m = trimmed.match(/^(?:[【\[［]\s*(主旨|說明|擬辦|辦法)\s*[】\]］]|(主旨|說明|擬辦|辦法)\s*[：:])\s*(.*)$/);
+    if (m) {
+      const label = m[1] || m[2];
+      const rest = (m[3] || '').trim();
+      const key = label === '主旨' ? 'subject' : label === '說明' ? 'body' : 'action';
+      current = { key, label, lines: rest ? [rest] : [] };
+      sections.push(current);
+      continue;
+    }
+    if (current && trimmed) current.lines.push(trimmed);
+  }
+  return sections
+    .map(({ key, label, lines: ls }) => ({ key, label, text: ls.join('\n').trim() }))
+    .filter(s => s.text.length > 0);
+}
+
+export function buildPromptPayload({ task = 'auto', role = '文書人員', subject = '', agency = '', deadline = '', body = '', priorOpinions = [], userBrief = '' } = {}) {
   const roleStr = String(role || '文書人員').trim();
   const resolved = resolveAiMode({ task, role: roleStr, priorOpinions });
   const spec = AI_TASKS[resolved.effectiveTask] || AI_TASKS.opinion;
+  const isCompose = resolved.effectiveTask === 'composeMemo' || resolved.effectiveTask === 'composeLetter';
+  const brief = String(userBrief || '').trim().slice(0, 600);
   let instruction = spec.instruction;
 
   if (resolved.effectiveTask === 'approval') {
@@ -175,22 +217,26 @@ export function buildPromptPayload({ task = 'auto', role = '文書人員', subje
 
   const raw = [
     `承辦／審核職務：${roleStr.slice(0, 30)}`,
-    `自動判定模式：${resolved.modeLabel}`,
-    resolved.priorList.length ? `前手／組長已擬辦意見：${resolved.priorList.join('；').slice(0, 400)}` : '',
-    subject ? `公文主旨：${String(subject).slice(0, 400)}` : '',
-    agency ? `來文機關：${String(agency).slice(0, 120)}` : '',
+    isCompose ? '作業類型：創簽稿試用草稿（須人工核對日期、金額、文號與法條）' : `自動判定模式：${resolved.modeLabel}`,
+    brief ? `創簽稿需求要點：${brief}` : '',
+    !isCompose && resolved.priorList.length ? `前手／組長已擬辦意見：${resolved.priorList.join('；').slice(0, 400)}` : '',
+    subject ? `${isCompose ? '參考主旨' : '公文主旨'}：${String(subject).slice(0, 400)}` : '',
+    agency ? `${isCompose ? '參考機關' : '來文機關'}：${String(agency).slice(0, 120)}` : '',
     deadline ? `辦理期限：${String(deadline).slice(0, 60)}` : '',
     body ? `說明摘錄：${String(body).slice(0, 900)}` : ''
   ].filter(Boolean).join('\n');
   const { redacted, hits } = redactWithReport(raw);
+  const systemPrompt = resolved.effectiveTask === 'composeLetter'
+    ? '你是臺灣國民中小學的資深文書人員，正在協助承辦人以「本校」名義起草對外行文之「函」稿（試用建議草稿）。請一律使用繁體中文與標準臺灣公文用語，輸出乾淨純文字（嚴禁 Markdown 粗體星號 ** 或標題符號 #），未提供的日期、文號、金額或法條一律以「（請填寫）」留白，不可憑空捏造。'
+    : '你是臺灣國民中小學（受文學校端）的資深行政文書助手。請一律使用繁體中文與臺灣學校行政公文用語（以「本校」「擬請」「擬依限」「如擬」「陳核」「存查」等學校內部立場撰寫），絕對不可扮演來文機關，也絕不可出現「貴校」「本府」「請貴校」等來文機關用語；一律輸出乾淨純文字，不要使用 Markdown 粗體星號（**）或標題符號（#），只產出供人工核對之建議草稿。';
   return {
     task: resolved.effectiveTask,
     requestedTask: task,
-    mode: resolved.mode,
-    modeLabel: resolved.modeLabel,
+    mode: isCompose ? 'compose' : resolved.mode,
+    modeLabel: isCompose ? spec.label : resolved.modeLabel,
     taskLabel: spec.label,
-    system: '你是臺灣國民中小學（受文學校端）的資深行政文書助手。請一律使用繁體中文與臺灣學校行政公文用語（以「本校」「擬請」「擬依限」「如擬」「陳核」「存查」等學校內部立場撰寫），絕對不可扮演來文機關，也絕不可出現「貴校」「本府」「請貴校」等來文機關用語；一律輸出乾淨純文字，不要使用 Markdown 粗體星號（**）或標題符號（#），只產出供人工核對之建議草稿。',
-    user: `${instruction}\n\n以下為已去識別化之來文與簽辦摘要：\n${redacted}`,
+    system: systemPrompt,
+    user: `${instruction}\n\n以下為已去識別化之${isCompose ? '創簽稿需求與參考摘要' : '來文與簽辦摘要'}：\n${redacted}`,
     redactedPreview: redacted,
     redactedHits: hits
   };
@@ -298,6 +344,8 @@ export class LocalProvider {
         : String(data?.message?.content || data?.response || '').trim();
       const content = rawContent.replace(/\*\*(.*?)\*\*/g, '$1').replace(/^#+\s*/gm, '').trim();
       if (!content) throw Error('本機模型未回傳有效文字內容');
+      const isCompose = payload.task === 'composeMemo' || payload.task === 'composeLetter';
+      const sections = isCompose ? parseComposeSections(content) : [];
       return {
         ok: true,
         isDraft: true,
@@ -309,7 +357,8 @@ export class LocalProvider {
         taskLabel: payload.taskLabel,
         label: `AI 建議草稿（${payload.mode === 'review' ? '核稿把關' : payload.taskLabel}｜本機 ${this.model}）`,
         content,
-        options: extractDraftOptions(content),
+        options: isCompose ? [] : extractDraftOptions(content),
+        sections,
         redactedHits: payload.redactedHits
       };
     } catch (err) {

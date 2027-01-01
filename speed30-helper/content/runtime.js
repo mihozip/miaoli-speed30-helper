@@ -1,6 +1,7 @@
 import {pageState, isEditorPage} from './page-detector.js';
 import {readGrid, getGrid, getGridRows} from '../adapters/miaoli-speed30/grid.js';
-import {openDocument, openArchiveDialogAsync, executeAutoArchiveOne} from '../adapters/miaoli-speed30/workflow.js';
+import {openDocument, openArchiveDialogAsync, executeAutoArchiveOne, waitForRowRemoval} from '../adapters/miaoli-speed30/workflow.js';
+import {SELECTORS, isVisible} from '../adapters/miaoli-speed30/selectors.js';
 import {collectDiagnostics} from '../adapters/miaoli-speed30/diagnostics.js';
 import {syncInlineUI, unmountInlineUI} from './inline-ui.js';
 import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
@@ -138,12 +139,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
       shouldAbort: () => autoArchiveAbort || stopped
     }).then(async result => {
       let verifiedRemoved = false;
+      let removalStatus = '';
       if (result.status === 'submitted') {
-        await new Promise(resolve => setTimeout(resolve, 350));
-        const afterDocs = readGrid() || [];
-        verifiedRemoved = !afterDocs.some(d => d.id === liveDoc.id);
+        const removal = await waitForRowRemoval(() => readGrid(), liveDoc.id, {
+          isMaskActive: () => [...document.querySelectorAll(SELECTORS.archiveDialog.loadingMasks)].some(isVisible),
+          shouldAbort: () => autoArchiveAbort || stopped
+        });
+        verifiedRemoved = removal.verifiedRemoved;
+        removalStatus = removal.removalStatus;
       }
-      respond({ ...result, id: liveDoc.id, number: liveDoc.number || '', verifiedRemoved });
+      respond({ ...result, id: liveDoc.id, number: liveDoc.number || '', verifiedRemoved, removalStatus });
     }).catch(e => {
       respond({ ok: false, status: 'aborted', reason: `執行過程發生異常：${String(e?.message || e)}`, id: liveDoc.id, number: liveDoc.number || '' });
     });

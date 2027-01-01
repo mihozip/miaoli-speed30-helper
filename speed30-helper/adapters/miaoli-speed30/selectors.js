@@ -36,6 +36,20 @@ export const SELECTORS = {
     '#DocNumber'
   ],
   contentEditor: ['.ContentEditor'],
+  // 候選 selector：創簽稿「公文本文」編輯區（與右欄簽核意見欄嚴格分流；苗栗正式站仍待實機核對 [!]）
+  documentBody: {
+    jdoc: ['textarea#input_elem', '#input_elem'],
+    contentEditor: ['.ContentEditor[contenteditable="true"]', '.ContentEditor [contenteditable="true"]'],
+    generic: [
+      'textarea[name="Content"]',
+      'textarea[data-field="Content"]',
+      'textarea[data-field="Body"]',
+      '[contenteditable="true"][data-field="Content"]',
+      '[contenteditable="true"][data-field="Body"]',
+      '#Body[contenteditable="true"]',
+      'textarea#Body'
+    ]
+  },
   desktopTitle: ['.desktop-title'],
   opinion: [
     '#flow-opinion-input[contenteditable="true"]',

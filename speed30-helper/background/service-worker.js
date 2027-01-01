@@ -348,6 +348,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
           agency: msg.agency,
           deadline: msg.deadline,
           body: msg.body,
+          userBrief: String(msg.userBrief || '').trim().slice(0, 600),
           priorOpinions: Array.isArray(msg.priorOpinions) ? msg.priorOpinions.slice(0, 5) : []
         });
         return { ok: true, result };

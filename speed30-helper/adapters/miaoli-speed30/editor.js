@@ -239,3 +239,113 @@ export function fillOpinion(field, value, { confirm = globalThis.confirm, mode }
   }
   return applyOpinionConfirmed(field, value, { mode: detectedMode, strategy: 'replace' });
 }
+
+const OPINION_EXCLUDE_SELECTOR = '#flow-opinion-input,#unit-opinion-input,#txtMemo,.comment-content,.comment-text-input,.aside,#speed30-inline-bar,#speed30-settings-modal,#speed30-compose-modal,[readonly],[disabled],[aria-readonly="true"],[aria-disabled="true"],[contenteditable="false"]';
+
+function isEditableBodyControl(field) {
+  if (!field || !isVisible(field)) return false;
+  if (field.disabled || field.readOnly) return false;
+  if (field.closest?.(OPINION_EXCLUDE_SELECTOR)) return false;
+  const view = field.ownerDocument?.defaultView || globalThis;
+  if (typeof view?.getComputedStyle === 'function' && view.getComputedStyle(field).pointerEvents === 'none') return false;
+  return field.matches('textarea,[contenteditable="true"]');
+}
+
+// 僅尋找真正的「公文本文」編輯區（創簽／創稿），硬性排除右欄簽核意見欄與擴充功能自身介面。
+export function documentBodyCandidates(root = document) {
+  const candidates = [];
+  const seen = new Set();
+  const labels = {
+    'docnet-jdoc-body': '創簽稿本文區（DocNet）',
+    'content-editor-body': '公文本文編輯區（SPEED30）',
+    'generic-body': '公文本文欄位'
+  };
+  const register = (field, kind, priority, depth, path) => {
+    if (!field || seen.has(field) || !isEditableBodyControl(field)) return;
+    if (kind === 'docnet-jdoc-body' && !looksLikeJdoc(field.ownerDocument, path)) return;
+    seen.add(field);
+    candidates.push({
+      field,
+      kind,
+      label: labels[kind] || '公文本文區',
+      priority,
+      mode: kind === 'docnet-jdoc-body' ? 'jdoc' : field.isContentEditable ? 'contenteditable' : 'textarea',
+      frameDepth: depth,
+      path
+    });
+  };
+  for (const { doc, depth, path } of walkSameOriginDocs(root, { visibleOnly: true })) {
+    for (const el of doc.querySelectorAll(SELECTORS.documentBody.jdoc.join(','))) register(el, 'docnet-jdoc-body', 1, depth, path);
+    for (const el of doc.querySelectorAll(SELECTORS.documentBody.contentEditor.join(','))) register(el, 'content-editor-body', 2, depth, path);
+    for (const el of doc.querySelectorAll(SELECTORS.documentBody.generic.join(','))) register(el, 'generic-body', 3, depth, path);
+  }
+  return candidates.sort((a, b) => a.priority - b.priority || a.frameDepth - b.frameDepth);
+}
+
+export function getDocumentBodyText(field, { mode } = {}) {
+  if (!field) return '';
+  if (mode === 'jdoc') {
+    const doc = field.ownerDocument;
+    const paras = [...(doc?.querySelectorAll?.('div[type="div_paragraph"]') || [])].map(p => text(p.textContent)).filter(Boolean);
+    return paras.join('\n').trim();
+  }
+  return getOpinion(field, { mode });
+}
+
+export function applyDocumentBodyConfirmed(field, value, { mode, strategy = 'replace' } = {}) {
+  if (!field) return { ok: false, reason: '目前畫面未偵測到可編輯之「公文本文」編輯區（已排除簽核意見欄），請改用分段複製貼入。' };
+  if (field.closest?.('#flow-opinion-input,#unit-opinion-input,#txtMemo,.comment-content,.comment-text-input,.aside')) {
+    return { ok: false, reason: '目標欄位屬於簽核意見欄，已拒絕將公文本文寫入簽核意見欄。' };
+  }
+  const doc = field.ownerDocument;
+  const docsToCheck = [doc];
+  try {
+    const topDoc = doc?.defaultView?.top?.document;
+    if (topDoc && topDoc !== doc) docsToCheck.push(topDoc);
+  } catch {}
+  for (const targetDoc of docsToCheck) {
+    if (!targetDoc) continue;
+    const env = editorEnvironment(targetDoc);
+    if (env.decided) return { ok: false, reason: '公文已決行，不執行填入本文。' };
+    if (env.readOnly) return { ok: false, reason: '目前為唯讀畫面，不執行填入本文。' };
+    if (env.blockedByMask) return { ok: false, reason: '畫面有系統對話框、密碼框或載入遮罩，請先處理後再試。' };
+  }
+  if (field.disabled || field.readOnly) return { ok: false, reason: '公文本文欄位為唯讀或停用狀態。' };
+
+  const detectedMode = mode || (field.id === 'input_elem' ? 'jdoc' : field.isContentEditable ? 'contenteditable' : 'textarea');
+  const previous = getDocumentBodyText(field, { mode: detectedMode });
+  const incoming = String(value ?? '').replace(/\r\n?/g, '\n');
+  const nextValue = strategy === 'append' && previous.trim()
+    ? `${previous.replace(/\s+$/, '')}\n${incoming}`
+    : incoming;
+  const win = doc?.defaultView || globalThis;
+
+  if (detectedMode === 'jdoc') {
+    const res = writeJdocPaste(field, incoming);
+    return { ...res, previous };
+  }
+  if (detectedMode === 'contenteditable') {
+    if (doc && typeof doc.createDocumentFragment === 'function' && typeof field.replaceChildren === 'function') {
+      const fragment = doc.createDocumentFragment();
+      nextValue.split('\n').forEach((line, index) => {
+        if (index > 0) fragment.append(doc.createElement('br'));
+        fragment.append(doc.createTextNode(line));
+      });
+      field.replaceChildren(fragment);
+    } else {
+      field.textContent = nextValue;
+    }
+    dispatchInputEvents(field, win);
+    const verified = getDocumentBodyText(field, { mode: 'contenteditable' });
+    if (nextValue.trim() && !verified.includes(incoming.trim().split('\n')[0])) {
+      return { ok: false, previous, reason: '公文本文區未保留填入內容，請改用分段複製手動貼入。' };
+    }
+    return { ok: true, mode: 'contenteditable', previous };
+  }
+  field.value = nextValue;
+  dispatchInputEvents(field, win);
+  if (field.value !== nextValue) {
+    return { ok: false, previous, reason: '公文本文欄位未接受填入內容，請改用分段複製手動貼入。' };
+  }
+  return { ok: true, mode: 'textarea', previous };
+}

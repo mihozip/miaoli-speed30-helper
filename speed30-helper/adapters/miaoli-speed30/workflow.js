@@ -2,8 +2,11 @@ import {SELECTORS, isVisible, walkSameOriginDocs} from './selectors.js';
 import {text} from '../../shared/utils.js';
 
 const DECISION_PENDING_RE = /未決|尚未|未註記|未完成|無註記|無歸檔|不歸檔|免歸檔|不存查|待決|待註記|退回|撤回|暫緩|取消|陳核中|簽核中|會辦中/;
-const DECISION_DONE_PART = '(?:決行歸檔註記完成|歸檔註記完成|已歸檔註記|決行存查|決行歸檔|註記完成|可送歸檔|已決行|已存查|已註記|待歸檔|送歸檔|決存|存查|決行|已決|決|存)';
-const DECISION_DONE_TEXT = new RegExp(`^${DECISION_DONE_PART}(?:[\\/・、\\s]*(?:${DECISION_DONE_PART}|歸檔|線|紙))*$`);
+// 嚴格規則：僅明確表達「已完成歸檔註記」或「決存／存查」者，才可視為 archiveReady 進入自動歸檔名單。
+// 單純日期、「決」、「決行」、「已決行」可能僅代表決行完但尚未完成歸檔註記，僅供人工核對清單提醒。
+const DECISION_ARCHIVE_NOTE_DONE_PART = '(?:決行歸檔註記完成|歸檔註記完成|已歸檔註記|註記完成|已註記|可送歸檔|決行存查|決存|已存查|存查)';
+const DECISION_ARCHIVE_NOTE_DONE_TEXT = new RegExp(`^${DECISION_ARCHIVE_NOTE_DONE_PART}(?:[\\/・、\\s]*(?:${DECISION_ARCHIVE_NOTE_DONE_PART}|線|紙))*$`);
+const DECISION_ONLY_TEXT = /^(?:決|存|決行|已決|已決行|決行歸檔)(?:[\\/・、\s]*(?:決|存|決行|已決|已決行|歸檔|線|紙))*$/;
 const DECISION_DATE_RE = /\d{2,4}[年/.\-]\d{1,2}[月/.\-]\d{1,2}日?|\b\d{7}\b/;
 const ARCHIVE_STATUS_PENDING_RE = /未歸檔|免歸檔|不歸檔|不存查|待歸檔註記|歸檔註記未|未註記|尚未|退回|撤回/;
 const ARCHIVE_STATUS_READY_RE = /待歸檔|送歸檔|可送歸檔|決行存查|歸檔|存查/;
@@ -26,7 +29,15 @@ export function isDecisionPending(decision) {
 export function hasDecisionArchiveNote(decision) {
   const dec = cleanDecision(decision);
   if (!dec || /^[-—–無尚未\s]+$/.test(dec) || DECISION_PENDING_RE.test(dec)) return false;
-  return DECISION_DONE_TEXT.test(dec) || DECISION_DATE_RE.test(dec);
+  return DECISION_ARCHIVE_NOTE_DONE_TEXT.test(dec);
+}
+
+// 已決行／僅有決行日期但尚未明確確認完成歸檔註記（僅列人工核對提醒，禁止進入自動歸檔名單）。
+export function hasDecisionWithoutNote(decision) {
+  const dec = cleanDecision(decision);
+  if (!dec || /^[-—–無尚未\s]+$/.test(dec) || DECISION_PENDING_RE.test(dec)) return false;
+  if (DECISION_ARCHIVE_NOTE_DONE_TEXT.test(dec)) return false;
+  return DECISION_ONLY_TEXT.test(dec) || DECISION_DATE_RE.test(dec);
 }
 
 export function isArchiveStatusText(status) {
@@ -38,7 +49,7 @@ export function isArchiveStatusText(status) {
 export function classifyStatus(status, decision = '') {
   const value = text(status);
   if (hasDecisionArchiveNote(decision)) return 'archive';
-  if (!isDecisionPending(decision) && isArchiveStatusText(value)) return 'archive';
+  if (!isDecisionPending(decision) && !hasDecisionWithoutNote(decision) && isArchiveStatusText(value)) return 'archive';
   if (/會辦|受會|順會|並會/.test(value)) return 'countersign';
   if (/決行|待決|核判|陳核/.test(value)) return 'approval';
   if (/待辦|未處理|承辦|辦理中|擬辦/.test(value)) return 'todo';
@@ -48,7 +59,11 @@ export function classifyStatus(status, decision = '') {
 export function isArchivableDoc(doc) {
   if (!doc) return false;
   if (doc.decision && isDecisionPending(doc.decision)) return false;
-  return Boolean(doc.archiveReady || classifyStatus(doc.status, doc.decision) === 'archive');
+  return Boolean(
+    doc.archiveReady
+    || classifyStatus(doc.status, doc.decision) === 'archive'
+    || hasDecisionWithoutNote(doc.decision)
+  );
 }
 
 function isDecisionArchiveNoteElement(el) {
@@ -199,6 +214,39 @@ function isArchiveMaskActive(root = document) {
   return [...root.querySelectorAll(SELECTORS.archiveDialog.loadingMasks)].some(isVisible);
 }
 
+// 送出後輪詢確認目標公文是否已確實自有效清單移出；readGrid 回傳 null 代表讀不到清單，不得誤判為已移出。
+export async function waitForRowRemoval(readGridFn, targetId, {
+  isMaskActive = () => false,
+  shouldAbort = () => false,
+  waitMs = 5000,
+  pollMs = 200
+} = {}) {
+  const deadline = Date.now() + waitMs;
+  let lastValid = false;
+  while (Date.now() <= deadline) {
+    if (shouldAbort()) {
+      return { verifiedRemoved: false, removalStatus: 'aborted' };
+    }
+    if (!isMaskActive()) {
+      const docs = readGridFn();
+      if (Array.isArray(docs)) {
+        lastValid = true;
+        if (!docs.some(d => d.id === targetId)) {
+          return { verifiedRemoved: true, removalStatus: 'removed' };
+        }
+      } else {
+        lastValid = false;
+      }
+    }
+    if (Date.now() >= deadline) break;
+    await new Promise(resolve => setTimeout(resolve, pollMs));
+  }
+  return {
+    verifiedRemoved: false,
+    removalStatus: lastValid ? 'still-present' : 'grid-unavailable'
+  };
+}
+
 function missingRequiredArchiveFields(form, root = document) {
   const missing = [];
   const cfg = SELECTORS.archiveDialog;
@@ -263,7 +311,10 @@ export async function executeAutoArchiveOne(entry, grid, docMeta, {
     const s = text(v);
     return s.match(/\b(\d{10})\b/)?.[1] || s;
   };
-  if (dialogDocNo && normDocNo(dialogDocNo) !== normDocNo(docMeta.number)) {
+  if (!dialogDocNo) {
+    return { ok: false, status: 'aborted', reason: '歸檔視窗讀不到文號，無法核對是否為同一筆公文，已中止並交由人工接管。' };
+  }
+  if (normDocNo(dialogDocNo) !== normDocNo(docMeta.number)) {
     return { ok: false, status: 'aborted', reason: `彈窗文號（${dialogDocNo}）與清單（${docMeta.number}）不符，已中止並交由人工接管。` };
   }
 

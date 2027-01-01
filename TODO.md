@@ -84,6 +84,8 @@
 
 - [x] 本機 AI Provider（Ollama 原生 `/api/chat` 與 OpenAI 相容本機 `/v1/chat/completions`，含選填 session 本機 Token、6 種公文任務，離線模擬 API 測試通過）
 - [x] 強制本機端點白名單（拒絕任何外部雲端 AI 網域）、可選 `optional_host_permissions`、送出前去識別化預覽、逐次確認與密件自動阻擋（離線）
+- [x] 本機 AI 創簽／創稿草稿（試用功能，`composeMemo`／`composeLetter`）：需求要點輸入框、去識別化預覽、`主旨／說明／擬辦／辦法` 分段解析與一鍵複製按鈕、本機模擬 Ollama HTTP 端對端測試通過（`npm test` 22 / 22）
+- [!] 以本機真實 Ollama（如 `gemma3:4b`）實測創簽／創稿品質，並確認苗栗正式站 DocNet 創簽稿本文區手動／單欄貼入體驗
 - [!] 於實際安裝 Ollama／LM Studio 之行政電腦實機驗證本機模型回應速度與繁體中文品質
 - [-] 外部雲端 AI（ChatGPT／Gemini API）：依現行 `AGENTS.md`「不將真實公文傳送至外部 AI」規範禁止外送，不實作外部雲端連線
 

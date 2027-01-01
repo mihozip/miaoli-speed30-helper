@@ -32,7 +32,7 @@ function render() {
     title.textContent = d.subject || '未提供主旨';
     const sub = document.createElement('small');
     const status = deadlineStatus(d.deadline);
-    const archiveTag = isArchivableDoc(d) ? '｜可送歸檔' : '';
+    const archiveTag = d.archiveReady ? '｜可送歸檔' : isArchivableDoc(d) ? '｜待確認註記' : '';
     sub.textContent = `${d.agency || '機關未提供'}｜${d.deadline || '無期限'}｜${status.label}${archiveTag}`;
     sub.className = `status ${status.code}`;
     row.append(title, sub, mark);

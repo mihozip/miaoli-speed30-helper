@@ -1,5 +1,30 @@
 # 開發紀錄
 
+## 自動歸檔 fail-safe 收緊（採納程式審查 4 項建議）（2027-01-01）
+
+依外部程式審查對 `eb60762` 之回饋，於發佈前修正 4 項風險控管與文件一致性問題：
+
+1. **彈窗讀不到文號一律中止**：`adapters/miaoli-speed30/workflow.js`（`executeAutoArchiveOne()`）改為 `!dialogDocNo || normDocNo(dialogDocNo) !== normDocNo(docMeta.number)`，空值／讀不到文號直接中止交由人工接管，不再跳過核對。
+2. **清單讀不到不得誤判已移出＋未確認移出立即暫停**：`workflow.js` 新增 `waitForRowRemoval()`（輪詢最多 5 秒、避開遮罩，僅在 `readGrid()` 回傳有效陣列且已不含該文號時才回傳 `verifiedRemoved: true`；回傳 `null` 明確標示 `grid-unavailable`）；`content/runtime.js` 改呼叫此函式並移除 `readGrid() || []`；`archive/archive.js` 遇 `submitted && !verifiedRemoved` 立即暫停批次不再續送下一筆。
+3. **決行欄嚴格分層判定**：`workflow.js` 收緊 `hasDecisionArchiveNote()` 僅接受明確歸檔註記完成／`決存`／`存查` 字樣；單純決行日期、`決`、`存`、`決行`、`已決行`、`決行歸檔` 拆為 `hasDecisionWithoutNote()`（`grid.js` 設 `archiveReady: false`、`inline-ui.js` 與 `popup/popup.js` 顯示「待確認註記」，仍可於待歸檔核對頁人工檢視但**禁止進入自動歸檔名單**）。
+4. **同步 `README.md`**：更新人工確認原則與選配「輔助自動歸檔」說明（預設關閉、強制風險警訊與逐次確認、異常暫停、正式站彈窗待驗證），並同步測試數為 `23 項`。
+- **測試結果**：`npm test` 全部通過（單元 19/19、離線模擬與 Playwright 端對端 4/4，合計 **23 項通過、0 失敗**）。
+
+## 新增試用功能：本機 Ollama 創簽／創稿草稿產生與分段複製（2026-12-31）
+
+依使用者需求，於既有本機 AI 面板新增兩項標示為「試用」之創簽稿任務（維持純本機端點、去識別化預覽、密件阻擋與零自動送出）：
+
+- `speed30-helper/modules/ai/provider.js`：
+  - 新增 `composeMemo`（「創簽草稿（試用：主旨／說明／擬辦）」）與 `composeLetter`（「創稿／函草稿（試用：主旨／說明／辦法）」）任務及對應提示詞（`composeLetter` 使用對外行文函稿立場；未提供之日期、金額、文號與法條要求以 `（請填寫）` 留白不得捏造）。
+  - `buildPromptPayload()` 新增 `userBrief`（上限 600 字）並經 `redactWithReport()` 去識別化；新增 `parseComposeSections()` 解析 `主旨／說明／擬辦／辦法` 段落，`suggest()` 一併回傳 `sections`。
+- `speed30-helper/background/service-worker.js`：`AI_SUGGEST` 轉傳 `userBrief`（限制長度 600 字）。
+- `speed30-helper/content/inline-ui.js`：選擇 `composeMemo`／`composeLetter` 時顯示試用警示與 `#aiComposeBrief` 需求要點輸入框（即時更新去識別化預覽），結果區提供 `複製「主旨」`、`複製「說明」`、`複製「擬辦／辦法」`、`複製全文` 及既有 `帶入單欄預覽`；另順手補上 `unmountInlineUI()` 清除 `.speed30-archive-badge`。
+- **重要修正（創簽稿專寫「公文本文」，徹底與右欄簽核意見欄拆離）**：
+  - `modules/ai/provider.js`：拆出 `OPINION_AI_TASKS`（右欄簽核意見／核稿／摘要）與 `COMPOSE_AI_TASKS`（`composeMemo`／`composeLetter` 公文本文草稿）。
+  - `adapters/miaoli-speed30/selectors.js`、`editor.js`：新增 `SELECTORS.documentBody`、`documentBodyCandidates()`、`getDocumentBodyText()` 與 `applyDocumentBodyConfirmed()`，僅偵測與寫入可編輯之「公文本文」區（DocNet `jdoc.htm`、可編輯 `.ContentEditor`、`Content`/`Body` 欄位），並**硬性拒絕** `#flow-opinion-input`、`#unit-opinion-input`、`#txtMemo`、`.comment-content`、`.aside` 等簽核意見欄。
+  - `content/compose-modal.js`、`content/inline-ui.js`：將創簽稿獨立為 `#speed30-compose-modal` 專屬視窗（三欄版面入口置於頂部 `ul.nav.nav-list` 之 `AI 創簽稿(試用)`；右欄不再混入創簽稿選項）。無可編輯本文區時停用「帶入公文本文」改用分段複製；有可編輯本文區時僅帶入本文區並支援既有內容保護與一鍵復原。
+- **測試結果**：`npm test` **22 項全部通過、0 失敗**（已驗證右欄下拉不含創簽稿、唯讀頁「帶入公文本文」停用且簽核意見欄維持空白、可編輯 `.ContentEditor` 帶入與復原時簽核意見欄仍完全空白）；真實 `gemma3:4b` 生成品質與苗栗正式站創簽稿本文編輯區 DOM 仍列 **[!] 待實機驗證**。
+
 ## 規範修訂：開放選配「輔助自動歸檔」（強制風險警訊與人工確認閘門）（2026-12-31）
 
 依專案擁有者指示，修訂專案規定文件，將原先「一律禁止自動執行最終歸檔」調整為「**預設關閉，僅在跳出明確風險警訊並經使用者主動確認本次名單後，方得執行受控自動歸檔**」；其他正式行政行為（簽核、決行、發文、傳送會辦、校網公開公告）及資安底線（不讀 PIN／帳密／Cookie、不外送外部 AI、不使用 `debugger`/`all_urls`）維持不變。

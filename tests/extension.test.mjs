@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
+import {createServer} from 'node:http';
 import {chromium} from 'playwright';
 
 test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合視窗／一鍵範本測試', async () => {
@@ -203,6 +204,21 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
                     <td><a data-speed-id="SendToArchive" href="#" onclick="window.__openAutoDlg('1150012363','1150012363','','01','3年');return false;">送歸檔</a></td>
                     <td>1150012363</td><td>虛構彈窗缺分類號案件</td><td>辦理中</td>
                   </tr>
+                  <tr data-doc="1150012364">
+                    <td>函</td><td></td><td>註記完成</td>
+                    <td><a data-speed-id="SendToArchive" href="#" onclick="window.__openAutoDlg('1150012364','','0101','01','3年');return false;">送歸檔</a></td>
+                    <td>1150012364</td><td>虛構彈窗讀不到文號案件</td><td>辦理中</td>
+                  </tr>
+                  <tr data-doc="1150012365" data-keep="1">
+                    <td>函</td><td></td><td>註記完成</td>
+                    <td><a data-speed-id="SendToArchive" href="#" onclick="window.__openAutoDlg('1150012365','1150012365','0101','01','3年');return false;">送歸檔</a></td>
+                    <td>1150012365</td><td>虛構送出後未移出案件</td><td>辦理中</td>
+                  </tr>
+                  <tr data-doc="1150012366">
+                    <td>函</td><td></td><td>註記完成</td>
+                    <td><a data-speed-id="SendToArchive" href="#" onclick="window.__openAutoDlg('1150012366','1150012366','0101','01','3年');return false;">送歸檔</a></td>
+                    <td>1150012366</td><td>虛構後續不應送出案件</td><td>辦理中</td>
+                  </tr>
                 </tbody></table></div>
               </div>
             </main>
@@ -215,7 +231,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
                 <input id="FolderNumber" value="">
                 <input id="RetentionPeriod" value="">
                 <div class="field-validation-error" hidden></div>
-                <a data-speed-control="SendToArchive" href="#" onclick="window.__autoSaved.push(document.getElementById('DocNumber').value);const tr=document.querySelector('tr[data-doc=&quot;'+window.__currentAutoRow+'&quot;]');if(tr)tr.remove();document.getElementById('autoWin').hidden=true;return false;">確認送歸檔</a>
+                <a data-speed-control="SendToArchive" href="#" onclick="window.__autoSaved.push(document.getElementById('DocNumber').value);const tr=document.querySelector('tr[data-doc=&quot;'+window.__currentAutoRow+'&quot;]');if(tr&&!tr.dataset.keep)tr.remove();document.getElementById('autoWin').hidden=true;return false;">確認送歸檔</a>
               </form>
             </div>
             <script>
@@ -319,7 +335,7 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
                     <td>辦理中</td>
                   </tr>
                   <tr>
-                    <td>函</td><td></td><td></td><td>決行歸檔註記完成</td><td></td>
+                    <td>函</td><td></td><td></td><td>決行歸檔註記完成</td><td><a data-speed-id="SendToArchive" href="#" onclick="window.__archiveOpened=(window.__archiveOpened||0)+1;document.getElementById('mockArchiveDlg').hidden=false;return false;">送歸檔</a></td>
                     <td>1150012347 (線)</td>
                     <td>虛構待辦區註記完成可送歸檔</td>
                     <td>模擬學務處</td>
@@ -353,11 +369,12 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     assert.equal(secretDoc.category, '收文');
     assert.equal(secretDoc.speed, '最速件');
     const readyArchiveDoc = parsedDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012345');
-    assert.equal(readyArchiveDoc.archiveReady, true);
+    assert.equal(readyArchiveDoc.archiveReady, false);
     assert.equal(readyArchiveDoc.hasArchiveLink, true);
     const todoAnnotatedDoc = parsedDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012347');
     assert.equal(todoAnnotatedDoc.archiveReady, true);
     assert.equal(todoAnnotatedDoc.status, '辦理中');
+    assert.equal(await page.locator('.speed30-archive-badge.pending-note').count(), 2);
     const iconOnlyDoc = parsedDocs.speed30CurrentDocuments.items.find(x => x.number === '1150012348');
     assert.equal(iconOnlyDoc.archiveReady, false);
     assert.equal(iconOnlyDoc.decision, null);
@@ -530,6 +547,31 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     await autoFrame.locator('#batchResult').waitFor({ state: 'visible', timeout: 5000 });
     assert.match(await autoFrame.locator('#batchResult').textContent(), /分類號/);
     assert.deepEqual(await page.evaluate(() => window.__autoSaved), ['1150012360']);
+
+    // (d) 執行彈窗讀不到文號案件 1150012364：驗證立即中止且未按下送出鍵
+    await autoFrame.locator('#clear').click();
+    await autoFrame.locator('#list .doc', { hasText: '1150012364' }).locator('input[type="checkbox"]').check();
+    await autoFrame.locator('#autoArchiveBtn').click();
+    await autoFrame.locator('#riskModal').waitFor({ state: 'visible', timeout: 3000 });
+    await autoFrame.locator('#riskAck').check();
+    await autoFrame.locator('#riskConfirmGo').click();
+    await autoFrame.locator('#batchResult').waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await autoFrame.locator('#batchResult').textContent(), /讀不到文號/);
+    assert.deepEqual(await page.evaluate(() => window.__autoSaved), ['1150012360']);
+
+    // (e) 送出後清單仍保留 1150012365（未確認移出）：必須立刻暫停，絕不接著送出 1150012366
+    await autoFrame.locator('#clear').click();
+    await autoFrame.locator('#list .doc', { hasText: '1150012365' }).locator('input[type="checkbox"]').check();
+    await autoFrame.locator('#list .doc', { hasText: '1150012366' }).locator('input[type="checkbox"]').check();
+    await autoFrame.locator('#autoArchiveBtn').click();
+    await autoFrame.locator('#riskModal').waitFor({ state: 'visible', timeout: 3000 });
+    await autoFrame.locator('#riskAck').check();
+    await autoFrame.locator('#riskConfirmGo').click();
+    await autoFrame.locator('#batchResult').waitFor({ state: 'visible', timeout: 8000 });
+    const unverifiedText = await autoFrame.locator('#batchResult').textContent();
+    assert.match(unverifiedText, /暫停人工接管/);
+    assert.match(unverifiedText, /仍顯示於待辦清單/);
+    assert.deepEqual(await page.evaluate(() => window.__autoSaved), ['1150012360', '1150012365']);
     await modal.locator('#closeModal').click();
     await modal.waitFor({ state: 'detached', timeout: 3000 });
     // 測完把 autoArchiveEnabled 切回預設關閉（保持後續 Editor 測試乾淨）
@@ -564,6 +606,93 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
     // 測試會辦輕量展開區
     await inlineBar.locator('[data-cmd="countersign"]').click();
     assert.match(await inlineBar.locator('#subPanel').textContent(), /已偵測到原站「會辦」入口按鈕/);
+
+    // 測試本機 Ollama 創簽稿（公文本文・試用）：與簽核意見欄嚴格分流，獨立彈窗、去識別化、分段複製，且絕不寫入簽核意見欄
+    const receivedOllamaBodies = [];
+    const mockOllama = createServer(async (req, res) => {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const body = Buffer.concat(chunks).toString('utf8');
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      if (req.method === 'OPTIONS') return res.writeHead(204).end();
+      receivedOllamaBodies.push(body);
+      if (req.url === '/api/chat') {
+        return res.end(JSON.stringify({
+          message: {
+            content: '主旨：擬辦理本校虛構數位教學研習，簽請核示。\n說明：\n一、依年度計畫辦理。\n二、預計辦理 2 小時。\n擬辦：如奉核可，擬依說明辦理。'
+          }
+        }));
+      }
+      res.writeHead(404).end('{}');
+    });
+    await new Promise(r => mockOllama.listen(0, '127.0.0.1', r));
+    const ollamaEndpoint = `http://127.0.0.1:${mockOllama.address().port}`;
+    try {
+      await worker.evaluate(async endpoint => {
+        const o = await chrome.storage.local.get('speed30Settings');
+        await chrome.storage.local.set({
+          speed30Settings: { ...(o.speed30Settings || {}), aiEnabled: true, aiProtocol: 'ollama', aiEndpoint: endpoint, aiModel: 'gemma3:4b' }
+        });
+      }, ollamaEndpoint);
+      await page.reload();
+      await inlineBar.waitFor({ timeout: 5000 });
+      // (a) 確認右欄簽核意見 AI 下拉不再混入創簽稿本文任務
+      await inlineBar.locator('[data-cmd="ai"]').click();
+      const opinionTaskOptions = await inlineBar.locator('#subPanel select').first().locator('option').evaluateAll(opts => opts.map(o => o.value));
+      assert.equal(opinionTaskOptions.includes('composeMemo'), false);
+      assert.equal(opinionTaskOptions.includes('composeLetter'), false);
+      // (b) 開啟獨立「AI 創簽稿(試用)」視窗（唯讀收文無可編輯本文區時，「帶入公文本文」必須停用且簽核意見欄保持空白）
+      await inlineBar.locator('[data-cmd="compose-doc"]').click();
+      const composeModal = page.locator('#speed30-compose-modal');
+      await composeModal.locator('#cBrief').waitFor({ state: 'visible', timeout: 3000 });
+      await composeModal.locator('#cBrief').fill('擬辦理教師研習，聯絡人：王小明，手機 0912345678');
+      const previewVal = await composeModal.locator('#cPreview').inputValue();
+      assert(!previewVal.includes('0912345678'));
+      assert(!previewVal.includes('王小明'));
+      assert.match(previewVal, /\[手機號碼\]/);
+      await composeModal.locator('#cRun').click();
+      await composeModal.locator('button', { hasText: '複製「主旨」' }).waitFor({ timeout: 4000 });
+      assert.equal(await composeModal.locator('button', { hasText: '複製「說明」' }).isVisible(), true);
+      assert.equal(await composeModal.locator('button', { hasText: '複製「擬辦」' }).isVisible(), true);
+      assert.equal(await composeModal.locator('#cCopyAll').isVisible(), true);
+      assert.equal(await composeModal.locator('#cFillBody').isDisabled(), true);
+      assert.match(await composeModal.locator('#cBodyTargetHint').textContent(), /已排除右欄簽核意見欄/);
+      assert.equal(await page.locator('#flow-opinion-input').evaluate(el => el.textContent.trim()), '');
+      assert.equal(receivedOllamaBodies.length, 1);
+      assert(!receivedOllamaBodies[0].includes('0912345678'));
+      assert.match(receivedOllamaBodies[0], /創簽稿試用草稿/);
+      // (c) 當頁面存在可編輯「公文本文」區時，僅寫入公文本文區（含一鍵復原），簽核意見欄仍維持完全空白
+      await page.evaluate(() => {
+        const ce = document.querySelector('.ContentEditor');
+        window.__origCeHtml = ce.innerHTML;
+        ce.setAttribute('contenteditable', 'true');
+        ce.textContent = '';
+      });
+      await composeModal.locator('#cRun').click();
+      await composeModal.locator('#cFillBody').waitFor({ state: 'visible', timeout: 4000 });
+      assert.equal(await composeModal.locator('#cFillBody').isDisabled(), false);
+      await composeModal.locator('#cFillBody').click();
+      await composeModal.locator('#cStrip button', { hasText: '確認帶入公文本文' }).click();
+      assert.match(await page.locator('.ContentEditor').textContent(), /擬辦理本校虛構數位教學研習/);
+      assert.equal(await page.locator('#flow-opinion-input').evaluate(el => el.textContent.trim()), '');
+      await composeModal.locator('#cStrip button', { hasText: '復原' }).click();
+      assert.equal(await page.locator('.ContentEditor').textContent(), '');
+      await page.evaluate(() => {
+        const ce = document.querySelector('.ContentEditor');
+        ce.removeAttribute('contenteditable');
+        ce.innerHTML = window.__origCeHtml;
+      });
+      await page.keyboard.press('Escape');
+      await composeModal.waitFor({ state: 'detached', timeout: 3000 });
+    } finally {
+      await new Promise(r => mockOllama.close(r));
+      await worker.evaluate(async () => {
+        const o = await chrome.storage.local.get('speed30Settings');
+        await chrome.storage.local.set({ speed30Settings: { ...(o.speed30Settings || {}), aiEnabled: false, aiEndpoint: 'http://127.0.0.1:11434' } });
+      });
+    }
 
     // 測試「轉公告／日曆」同頁跳出整合視窗並自動帶入主旨與機關（零開新分頁）
     const pagesBeforeConv = context.pages().length;

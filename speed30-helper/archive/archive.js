@@ -238,10 +238,22 @@ async function runAutoArchiveBatch(eligible, initialSkipped) {
       });
       if (res?.status === 'submitted') {
         submitted++;
-        if (res.verifiedRemoved) verifiedRemoved++;
-        row.handled = !!res.verifiedRemoved;
-        row.opened = true;
-        details.push(`[已送出] ${row.number || row.id} ${row.subject || ''}：${res.verifiedRemoved ? '已確認自清單移出' : '已點擊送出（請於原站確認清單狀態）'}`);
+        if (res.verifiedRemoved) {
+          verifiedRemoved++;
+          row.handled = true;
+          row.opened = true;
+          details.push(`[已送出] ${row.number || row.id} ${row.subject || ''}：已確認自清單移出`);
+        } else {
+          row.opened = true;
+          aborted++;
+          const statusNote = res.removalStatus === 'grid-unavailable'
+            ? '目前讀不到待辦清單，無法確認是否已移出'
+            : res.removalStatus === 'still-present'
+              ? '該筆仍顯示於待辦清單中，無法確認是否歸檔成功'
+              : '尚未確認是否已自清單移出';
+          details.push(`[暫停人工接管] ${row.number || row.id} ${row.subject || ''}：已點擊送出，但${statusNote}；已暫停後續筆數，請先人工核對原站狀態。`);
+          break;
+        }
       } else if (res?.status === 'skipped') {
         skipped++;
         details.push(`[跳過] ${row.number || row.id} ${row.subject || ''}：${res.reason || '不符合條件'}`);

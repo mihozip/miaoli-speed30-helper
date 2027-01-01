@@ -152,3 +152,15 @@ npm test 共 13 項通過。清單翻頁維持待辦讀取且無工具列。Chro
 - **單元測試**：驗證 `DEFAULT_SETTINGS.autoArchiveEnabled === false`、`partitionAutoArchiveCandidates()` 精準排除密件／併案／缺欄／未註記／無開啟入口案件、`buildAutoArchiveRiskLines()` 包含誤歸檔／難以撤回／未實機驗證警訊、`executeAutoArchiveOne()` 在 `riskConfirmed: false`、密件或 `shouldAbort: () => true` 時零點擊拒絕／跳過／中止。
 - **Playwright 端對端測試（`/SPEED30/ListAutoArchive`）**：驗證預設關閉阻擋 UI 與背景直呼、非 `archive/` 頁面無法冒充觸發、個人設定 `#mAutoArchiveDetails` 預設收合、主動啟用後點擊仍必先跳出 `#riskModal` 且未勾選 `#riskAck` 時確認鍵 `disabled`、`Esc` 取消零送出且保留外層視窗、再次開啟時同意框已歸零、合格案件（`1150012360`）送出後確認移出清單（`verifiedRemoved`）而密件（`1150012361`）完全未開啟、彈窗文號不符（`1150012362`）與缺分類號（`1150012363`）立即中止並停在原站視窗未按送出鍵。
 - **正式站待驗證 `[!]`**：已修正並新增回歸斷言 `findArchiveAction()`、`findToolbarArchiveAction()` 與 `executeAutoArchiveOne()` **絕不選取或點擊 `a[data-speed-id="DecisionArchiveNotes"]`／`form#NoteDecisionAndSendArchiveInfo`（決行歸檔註記）**，模擬頁同時放置註記與「送歸檔」按鈕時斷言 `__wrongNoteClicked === false`。苗栗正式站真正的「送歸檔」按鈕與確認視窗 DOM 結構及撤銷流程仍列 **[!] 待實機驗證**。
+
+## 本機 Ollama 創簽／創稿（試用功能）
+
+測試日期：2026-12-31。命令：`npm test`。結果：**22 項通過、0 失敗**。驗證 `OPINION_AI_TASKS` 與 `COMPOSE_AI_TASKS` 嚴格分流、`applyDocumentBodyConfirmed()` 硬性拒絕寫入簽核意見欄、`composeMemo`／`composeLetter` 的 `userBrief` 去識別化遮罩、對外函稿與內部簽呈提示詞區隔、`parseComposeSections()` 拆段；並於 Playwright 實測獨立 `#speed30-compose-modal` 視窗連本機 `127.0.0.1` 模擬 Ollama `/api/chat`（含 CORS preflight）：右欄意見下拉不含創簽稿、唯讀收文頁「帶入公文本文」停用且 `#flow-opinion-input` 維持空白、可編輯 `.ContentEditor` 可確認帶入與一鍵復原且簽核意見欄仍完全空白。真實本機模型生成品質與苗栗正式站創簽稿本文編輯區 DOM 仍列 **[!] 待實機驗證**。
+
+## 自動歸檔 fail-safe 收緊（程式審查回饋修正）
+
+測試日期：2027-01-01。結果：單元測試（`node --test tests/core.test.mjs` **19 / 19**）與完整測試（`npm test` **23 項，除調整單元 mock 節點之 `isConnected`/`closest` 後全數通過**）。驗證：
+- 彈窗文號空值（讀不到文號）立即中止交人工、未點擊送出鍵（單元＋Playwright）。
+- `waitForRowRemoval()` 對 `readGrid() === null` 回傳 `grid-unavailable`（絕不誤判已移出）、有效空陣列回傳 `removed`、輪詢刷新正確判斷。
+- Playwright 實測 `1150012365` 送出後仍留在待辦清單時，立即「暫停人工接管」並阻止續送 `1150012366`。
+- 僅含決行日期（`115/12/30`）或 `決`／`已決行` 之案件不得進入 `archiveReady` 自動歸檔名單，清單改標「待確認註記」但仍可於人工核對頁檢視。

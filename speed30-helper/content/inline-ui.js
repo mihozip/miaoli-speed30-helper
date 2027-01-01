@@ -4,9 +4,10 @@ import {opinionField, opinionCandidatesInfo, editorEnvironment, getOpinion, appl
 import {isArchivableDoc, inspectCountersign} from '../adapters/miaoli-speed30/workflow.js';
 import {isEditorPage} from './page-detector.js';
 import {openWorkspaceModal, closeSettingsModal} from './settings-modal.js';
+import {openComposeModal, closeComposeModal} from './compose-modal.js';
 import {loadTemplates, saveTemplates, recommendTemplates, isSupervisorRole} from '../modules/templates/templates.js';
 import {attachmentNames as rename} from '../modules/attachments/naming.js';
-import {AI_TASKS, buildPromptPayload, extractDraftOptions} from '../modules/ai/provider.js';
+import {OPINION_AI_TASKS, buildPromptPayload, extractDraftOptions} from '../modules/ai/provider.js';
 import {detectHostThemeColor, resolveThemePalette, applyPaletteVars} from '../modules/theme/detect.js';
 import {getSettings, getDetectedThemeHex, setDetectedThemeHex, isContextInvalidatedError, isExtensionContextInvalidated} from '../shared/storage.js';
 import {deadlineStatus} from '../shared/utils.js';
@@ -20,7 +21,7 @@ let openSubPanelKind = '';
 let lastEditorSignature = '';
 let reviewModeDocKey = '';
 let reviewModeOverride = null;
-let headerActionHandlers = { announcement: null, attachments: null, settings: null };
+let headerActionHandlers = { compose: null, announcement: null, attachments: null, settings: null };
 
 async function copyText(value) {
   try {
@@ -58,6 +59,7 @@ function ensureRowStyle() {
     .speed30-due-badge.soon{background:#fef3c7;color:#854d0e;border:1px solid #fcd34d}
     .speed30-row-secret{display:inline-block;margin-left:6px;font:600 11px/1.3 'Microsoft JhengHei',sans-serif;padding:1px 6px;border-radius:4px;background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db;vertical-align:middle}
     .speed30-archive-badge{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font:700 11px/1.3 'Microsoft JhengHei',sans-serif;background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;vertical-align:middle;white-space:nowrap}
+    .speed30-archive-badge.pending-note{background:#fef9c3;color:#854d0e;border-color:#fde047}
     .speed30-nav-item.speed30-nav-first{margin-left:10px;position:relative}
     .speed30-nav-item.speed30-nav-first::before{content:'';position:absolute;left:-6px;top:6px;bottom:6px;width:1px;background:#cbd5e1}
     .speed30-nav-item a{cursor:pointer;text-decoration:none}
@@ -84,16 +86,19 @@ function clearHeaderNavButtons() {
   document.querySelectorAll(`.${NAV_ITEM_CLASS}`).forEach(el => el.remove());
 }
 
-function syncHeaderNavButtons() {
+function syncHeaderNavButtons({ showCompose = false } = {}) {
   const navList = findHeaderNavList();
   if (!navList) {
     clearHeaderNavButtons();
     return false;
   }
   ensureRowStyle();
-  if (navList.querySelector(`.${NAV_ITEM_CLASS}`)) return true;
+  const existingCompose = navList.querySelector('[data-speed30-nav="compose"]');
+  if (navList.querySelector(`.${NAV_ITEM_CLASS}`) && Boolean(existingCompose) === showCompose) return true;
+  clearHeaderNavButtons();
 
   const items = [
+    ...(showCompose ? [{ key: 'compose', label: 'AI 創簽稿(試用)', title: '以本機 Ollama 草擬公文本文（主旨／說明／擬辦或辦法），不會填入簽核意見欄' }] : []),
     { key: 'announcement', label: '轉公告／日曆', title: '於同頁視窗整理公文公告、苗栗校網草稿與行事曆' },
     { key: 'attachments', label: '整理附件', title: '檢視本公文附件並複製建議檔名' },
     { key: 'settings', label: '小助手設定', title: '於同頁開啟個人設定、簽辦範本與本機 AI 設定' }
@@ -332,13 +337,16 @@ function decorateListRows(docs) {
     if (archiveTargetCell) {
       const existingArchive = archiveTargetCell.querySelector('.speed30-archive-badge');
       if (isArchivableDoc(doc)) {
-        const label = doc.archiveReady ? '可送歸檔' : '待歸檔';
+        const ready = !!doc.archiveReady;
+        const label = ready ? '可送歸檔' : '待確認註記';
         if (!existingArchive || existingArchive.textContent !== label) {
           existingArchive?.remove();
           const badge = document.createElement('span');
-          badge.className = 'speed30-archive-badge';
+          badge.className = `speed30-archive-badge${ready ? '' : ' pending-note'}`;
           badge.textContent = label;
-          badge.title = '決行歸檔註記已完成，可至「待歸檔核對」或於原站人工送歸檔';
+          badge.title = ready
+            ? '決行歸檔註記已完成，可至「待歸檔核對」或於原站人工送歸檔'
+            : '僅偵測到決行日期或「已決行」，尚未明確確認完成歸檔註記；請先人工確認';
           archiveTargetCell.append(badge);
         }
       } else {
@@ -395,8 +403,6 @@ async function renderEditorBar(host) {
   const strip = root.getElementById('confirmStrip');
   const subPanel = root.getElementById('subPanel');
   const inAside = host.dataset.dock === 'aside';
-  const hasHeaderNav = syncHeaderNavButtons();
-
   const doc = currentDocument();
   const env = editorEnvironment();
   const candidates = opinionCandidatesInfo();
@@ -406,6 +412,7 @@ async function renderEditorBar(host) {
     unmountInlineUI();
     return;
   }
+  const hasHeaderNav = syncHeaderNavButtons({ showCompose: !!(settings.aiEnabled && !doc.restricted) });
   const supervisor = isSupervisorRole(settings.role);
   const currentDocKey = `${doc.number || ''}|${doc.subject || ''}`;
   if (currentDocKey !== reviewModeDocKey) {
@@ -681,6 +688,7 @@ async function renderEditorBar(host) {
   const openSettings = () => openWorkspaceModal({ tab: 'general', onSaved: () => { lastEditorSignature = ''; syncInlineUI(); } });
 
   headerActionHandlers = {
+    compose: () => openComposeModal(),
     announcement: openAnnouncementModal,
     attachments: openAttachmentsPanel,
     settings: openSettings
@@ -735,8 +743,19 @@ async function renderEditorBar(host) {
     bar.append(csBtn, attBtn, convBtn);
   }
 
-  // 僅在已手動啟用本機 AI 時顯示
+  // 僅在已手動啟用本機 AI 時顯示；右欄專管「簽核意見／核稿」，創簽稿「公文本文」獨立開啟視窗
   if (settings.aiEnabled && !doc.restricted) {
+    if (!inAside || !hasHeaderNav) {
+      const composeBtn = document.createElement('button');
+      composeBtn.type = 'button';
+      composeBtn.className = 'btn';
+      composeBtn.dataset.cmd = 'compose-doc';
+      composeBtn.textContent = 'AI 創簽稿(試用)';
+      composeBtn.title = '以本機 Ollama 起草「公文本文」（主旨／說明／擬辦或辦法），不會寫入簽核意見欄';
+      composeBtn.onclick = () => openComposeModal();
+      bar.append(composeBtn);
+    }
+
     const aiBtn = document.createElement('button');
     aiBtn.type = 'button';
     aiBtn.className = inAside ? 'btn primary' : 'btn';
@@ -744,7 +763,7 @@ async function renderEditorBar(host) {
     aiBtn.textContent = inAside ? '本機 AI 擬辦／核稿' : '本機 AI';
     aiBtn.onclick = () => toggleSubPanel('ai', box => {
       const taskSelect = document.createElement('select');
-      for (const [k, v] of Object.entries(AI_TASKS)) taskSelect.append(new Option(v.label, k));
+      for (const [k, v] of Object.entries(OPINION_AI_TASKS)) taskSelect.append(new Option(v.label, k));
       taskSelect.value = 'auto';
 
       let priorInput = null;
@@ -943,9 +962,10 @@ export function syncInlineUI() {
 
 export function unmountInlineUI() {
   closeSettingsModal();
+  closeComposeModal();
   clearHeaderNavButtons();
   document.getElementById(BAR_ID)?.remove();
-  document.querySelectorAll('.speed30-due-badge,.speed30-row-secret').forEach(el => el.remove());
+  document.querySelectorAll('.speed30-due-badge,.speed30-row-secret,.speed30-archive-badge').forEach(el => el.remove());
   document.getElementById(ROW_STYLE_ID)?.remove();
   lastEditorSignature = '';
   lastThemeApplied = '';

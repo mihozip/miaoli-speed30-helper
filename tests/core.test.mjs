@@ -19,9 +19,9 @@ import {
 import {
   parseCssColor, isUsableThemeColor, buildThemePalette, resolveThemePalette
 } from '../speed30-helper/modules/theme/detect.js';
-import {assertLocalEndpoint, redactWithReport, resolveAiMode, extractDraftOptions, buildPromptPayload, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
-import {fillOpinion, applyOpinionConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
-import {classifyStatus, hasDecisionArchiveNote, isDecisionPending, isArchiveStatusText, isArchivableDoc, findArchiveAction, executeAutoArchiveOne} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
+import {assertLocalEndpoint, redactWithReport, resolveAiMode, extractDraftOptions, parseComposeSections, OPINION_AI_TASKS, COMPOSE_AI_TASKS, buildPromptPayload, DisabledProvider, LocalProvider, createProvider} from '../speed30-helper/modules/ai/provider.js';
+import {fillOpinion, applyOpinionConfirmed, applyDocumentBodyConfirmed} from '../speed30-helper/adapters/miaoli-speed30/editor.js';
+import {classifyStatus, hasDecisionArchiveNote, hasDecisionWithoutNote, isDecisionPending, isArchiveStatusText, isArchivableDoc, findArchiveAction, executeAutoArchiveOne, waitForRowRemoval} from '../speed30-helper/adapters/miaoli-speed30/workflow.js';
 import {checkArchive, partitionAutoArchiveCandidates, buildAutoArchiveRiskLines, normalizeAutoArchiveItem} from '../speed30-helper/adapters/miaoli-speed30/archive.js';
 import {sanitizeToken, sanitizePath} from '../speed30-helper/adapters/miaoli-speed30/diagnostics.js';
 import {looksLikeLogin, parseCount} from '../speed30-helper/background/probe.js';
@@ -332,12 +332,22 @@ test('登入失效及數量解析', () => {
 });
 
 test('狀態分類含 SPEED30 DecisionDate、決行歸檔註記與安全開啟篩選', () => {
-  for (const done of ['決', '決存', '存', '存查', '決行', '已決行', '決行存查', '決行歸檔', '註記完成', '已註記', '歸檔註記完成', '決行歸檔註記完成', '決存(線)', '決(紙)', '115/12/30', '1151230']) {
+  // 明確完成歸檔註記／決存／存查：允許視為 archiveReady
+  for (const done of ['決存', '存查', '已存查', '決行存查', '註記完成', '已註記', '歸檔註記完成', '決行歸檔註記完成', '可送歸檔', '決存(線)']) {
     assert.equal(hasDecisionArchiveNote(done), true, `expected done: ${done}`);
+    assert.equal(hasDecisionWithoutNote(done), false, `expected not decision-only: ${done}`);
     assert.equal(classifyStatus('辦理中', done), 'archive', `expected archive for status=辦理中 decision=${done}`);
+  }
+  // 僅有決行日期、「決」、「決行」、「已決行」：不得自動歸檔，但仍供人工核對清單提醒
+  for (const decisionOnly of ['決', '存', '決行', '已決', '已決行', '決行歸檔', '決(紙)', '115/12/30', '1151230']) {
+    assert.equal(hasDecisionArchiveNote(decisionOnly), false, `expected NOT note-done: ${decisionOnly}`);
+    assert.equal(hasDecisionWithoutNote(decisionOnly), true, `expected decision-only: ${decisionOnly}`);
+    assert.notEqual(classifyStatus('辦理中', decisionOnly), 'archive', `must not auto-classify archive: ${decisionOnly}`);
+    assert.equal(isArchivableDoc({ status: '辦理中', decision: decisionOnly, archiveReady: false }), true, `still visible for manual check: ${decisionOnly}`);
   }
   for (const pending of ['', '-', '—', '無', '未決', '尚未註記', '未註記', '未完成', '無註記', '免歸檔', '不歸檔', '退回', '撤回', '待決行 115/12/30', '陳核中']) {
     assert.equal(hasDecisionArchiveNote(pending), false, `expected not done: ${pending}`);
+    assert.equal(hasDecisionWithoutNote(pending), false, `expected not decision-only: ${pending}`);
   }
   assert.equal(isDecisionPending('尚未註記'), true);
   assert.equal(isDecisionPending('免歸檔'), true);
@@ -420,6 +430,58 @@ test('選配自動歸檔：預設關閉、風險名單分流與未確認拒絕�
   const abortedEarly = await executeAutoArchiveOne(dummyEntry, null, { id: '1', number: '1150000001', subject: '合格', category: '函', archiveReady: true }, { riskConfirmed: true, shouldAbort: () => true });
   assert.equal(abortedEarly.status, 'aborted');
   assert.equal(clicked, false);
+
+  // 驗證彈窗讀不到文號時一律中止且絕不點擊送出鍵
+  let savedWhenNoDocNo = false;
+  const fakeForm = {
+    id: 'SendToArchiveDialog',
+    isConnected: true,
+    getAttribute: () => '',
+    textContent: '',
+    querySelector: sel => {
+      if (sel.includes('DocNumber')) return { value: '', tagName: 'INPUT' };
+      if (sel.includes('SendToArchive')) return { disabled: false, hasAttribute: () => false, getAttribute: () => '', classList: { contains: () => false }, isConnected: true, closest: () => null, click: () => { savedWhenNoDocNo = true; } };
+      return null;
+    },
+    closest: sel => (sel?.includes('.k-window') ? fakeForm : null)
+  };
+  const fakeRoot = {
+    querySelectorAll: sel => sel.includes('SendToArchiveDialog') || sel.includes('SendToArchive') ? [fakeForm] : [],
+    querySelector: () => null
+  };
+  const noDocNoEntry = {
+    row: {
+      querySelector: sel => sel.includes('SendToArchive') ? { textContent: '送歸檔', getAttribute: k => (k === 'data-speed-id' ? 'SendToArchive' : ''), hasAttribute: () => false, classList: { contains: () => false }, click: () => {} } : null,
+      querySelectorAll: () => []
+    },
+    lockedRow: null
+  };
+  const noDocNoRes = await executeAutoArchiveOne(noDocNoEntry, null, { id: '1', number: '1150000001', subject: '合格', category: '函', archiveReady: true }, { root: fakeRoot, riskConfirmed: true, waitFormMs: 100, pollMs: 10 });
+  assert.equal(noDocNoRes.status, 'aborted');
+  assert.match(noDocNoRes.reason, /讀不到文號/);
+  assert.equal(savedWhenNoDocNo, false);
+});
+
+test('自動歸檔移出驗證：清單讀不到不得誤判為已移出，空有效陣列與輪詢刷新可正確判斷', async () => {
+  const unavailable = await waitForRowRemoval(() => null, '1150000001', { waitMs: 30, pollMs: 10 });
+  assert.equal(unavailable.verifiedRemoved, false);
+  assert.equal(unavailable.removalStatus, 'grid-unavailable');
+
+  const stillThere = await waitForRowRemoval(() => [{ id: '1150000001' }], '1150000001', { waitMs: 30, pollMs: 10 });
+  assert.equal(stillThere.verifiedRemoved, false);
+  assert.equal(stillThere.removalStatus, 'still-present');
+
+  const emptyValid = await waitForRowRemoval(() => [], '1150000001', { waitMs: 30, pollMs: 10 });
+  assert.equal(emptyValid.verifiedRemoved, true);
+  assert.equal(emptyValid.removalStatus, 'removed');
+
+  let calls = 0;
+  const eventuallyRemoved = await waitForRowRemoval(() => {
+    calls++;
+    return calls === 1 ? null : calls === 2 ? [{ id: '1150000001' }] : [{ id: '1150000002' }];
+  }, '1150000001', { waitMs: 150, pollMs: 10 });
+  assert.equal(eventuallyRemoved.verifiedRemoved, true);
+  assert.equal(eventuallyRemoved.removalStatus, 'removed');
 });
 
 test('既有內容保護、取消及不自動送出', () => {
@@ -589,6 +651,37 @@ test('本機 AI Provider：拒絕外部雲端端點、強制去識別化與本�
     assert.match(res2.content, /資訊組/);
     const sentOpenAi = received.find(r => r.url === '/v1/chat/completions');
     assert.equal(sentOpenAi.auth, 'Bearer local-secret-123');
+
+    // 驗證創簽／創稿（試用功能）分段解析、去識別化與提示詞區隔
+    const memoPayload = buildPromptPayload({
+      task: 'composeMemo',
+      role: '教學組長',
+      userBrief: '擬辦教師數位研習，聯絡人：王小明，手機 0912345678'
+    });
+    assert.equal(memoPayload.mode, 'compose');
+    assert.match(memoPayload.redactedPreview, /創簽稿需求要點/);
+    assert(!memoPayload.redactedPreview.includes('0912345678'));
+    assert(!memoPayload.redactedPreview.includes('王小明'));
+    const letterPayload = buildPromptPayload({
+      task: 'composeLetter',
+      role: '總務主任',
+      userBrief: '函請協助檢視場地借用事宜'
+    });
+    assert.match(letterPayload.system, /對外行文之「函」稿/);
+    const sections = parseComposeSections('主旨：擬辦理虛構數位教學研習，請核示。\n說明：\n一、依年度計畫辦理。\n二、預計辦理 2 小時。\n擬辦：如奉核可，擬依說明辦理。');
+    assert.equal(sections.length, 3);
+    assert.deepEqual(sections.map(s => s.label), ['主旨', '說明', '擬辦']);
+    assert.match(sections[1].text, /一、依年度計畫辦理/);
+    const letterSections = parseComposeSections('【主旨】函送虛構活動計畫，請查照。\n【說明】詳如附件。\n【辦法】請依限辦理。');
+    assert.deepEqual(letterSections.map(s => s.label), ['主旨', '說明', '辦法']);
+    // 驗證意見 AI 與本文創簽稿任務嚴格分流，且本文寫入硬性拒絕簽核意見欄
+    assert.equal('composeMemo' in OPINION_AI_TASKS, false);
+    assert.equal('composeLetter' in OPINION_AI_TASKS, false);
+    assert.deepEqual(Object.keys(COMPOSE_AI_TASKS).sort(), ['composeLetter', 'composeMemo']);
+    const fakeOpinionField = { closest: sel => sel.includes('#flow-opinion-input') ? {} : null };
+    const rejected = applyDocumentBodyConfirmed(fakeOpinionField, '主旨：測試本文');
+    assert.equal(rejected.ok, false);
+    assert.match(rejected.reason, /簽核意見欄/);
   } finally {
     await new Promise(r => server.close(r));
   }
