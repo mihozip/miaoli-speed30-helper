@@ -1,5 +1,14 @@
 # 開發紀錄
 
+## 採納第二次程式審查 3 項建議（空清單雙重確認、創簽稿結果區隱藏與 DocNet 提醒）（2027-01-01）
+
+依外部程式審查對 `ffcc87d` 之回饋修正：
+
+1. **空清單須連續確認 2 次才算已移出**：`adapters/miaoli-speed30/workflow.js`（`waitForRowRemoval()`）讀到空陣列 `[]` 時須連續 `minEmptyHits`（預設 2 次）無遮罩且仍為空才回傳 `verifiedRemoved: true`；遇到遮罩、`null` 或目標文號再現立即歸零並依最後狀態精準回報 `grid-empty-unconfirmed`／`still-present`／`grid-unavailable`。`archive/archive.js` 補上 `grid-empty-unconfirmed` 提示文字。
+2. **修正創簽稿 `#cResult` 隱藏與空白草稿覆蓋防護**：`content/compose-modal.js` 移除 `#cResult` 之 inline `style="display:flex;..."`，改至 CSS 並加 `#cResult[hidden]{display:none!important}`；`cFillBody` 與 `adapters/miaoli-speed30/editor.js`（`applyDocumentBodyConfirmed()`）同步阻擋空白草稿覆蓋原本文（僅「↩ 復原」傳入 `allowEmpty: true` 還原原本空白欄位）。
+3. **DocNet 已有本文內容提醒**：`content/compose-modal.js` 當 `target.mode === 'jdoc' && existing.trim()` 時，於確認條明確提醒「目前已有內容、貼入將插在游標處且無法一鍵復原」。
+- **測試結果**：`npm test` **23 項全部通過、0 失敗**。
+
 ## 自動歸檔 fail-safe 收緊（採納程式審查 4 項建議）（2027-01-01）
 
 依外部程式審查對 `eb60762` 之回饋，於發佈前修正 4 項風險控管與文件一致性問題：

@@ -82,6 +82,8 @@ export async function openComposeModal() {
     #cStrip{padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #f6d379;font-size:12.5px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     #cStrip.done{background:#f0fdf4;border-color:#bbf7d0}
     #cStrip[hidden]{display:none}
+    #cResult{display:flex;flex-direction:column;gap:8px}
+    #cResult[hidden]{display:none!important}
     @media(prefers-color-scheme:dark){
       .panel{background:#1b2938;border-color:#354d66;color:#eef4f8}
       label,.meta{color:#c6daed}
@@ -116,7 +118,7 @@ export async function openComposeModal() {
           <button type="button" class="btn primary" id="cRun">確認送至本機模型產出本文草稿</button>
           <span class="meta" id="cRunStatus" role="status"></span>
         </div>
-        <div id="cResult" hidden style="display:flex;flex-direction:column;gap:8px">
+        <div id="cResult" hidden>
           <p class="meta" id="cResultLabel"></p>
           <div id="cSections" style="display:flex;flex-direction:column;gap:6px"></div>
           <label for="cOutput">公文本文全文草稿（可直接修改）</label>
@@ -240,13 +242,17 @@ export async function openComposeModal() {
   };
 
   $('cFillBody').onclick = () => {
+    const content = $('cOutput').value;
+    if (!content.trim()) {
+      showStrip('目前尚無公文本文草稿，已取消帶入以免清空原本文。', '', [makeStripBtn('關閉', '', () => { $('cStrip').hidden = true; })]);
+      return;
+    }
     const targets = documentBodyCandidates(document);
     const target = targets[Number($('cTargetSelect').value) || 0] || targets[0];
     if (!target) {
       showStrip('未偵測到可編輯之「公文本文」編輯區（絕不寫入簽核意見欄），請改用分段複製貼入。', '', [makeStripBtn('關閉', '', () => { $('cStrip').hidden = true; })]);
       return;
     }
-    const content = $('cOutput').value;
     const existing = getDocumentBodyText(target.field, { mode: target.mode });
     const doApply = strategy => {
       const res = applyDocumentBodyConfirmed(target.field, content, { mode: target.mode, strategy });
@@ -257,14 +263,19 @@ export async function openComposeModal() {
       const btns = [];
       if (target.mode !== 'jdoc') {
         btns.push(makeStripBtn('↩ 復原', '', () => {
-          applyDocumentBodyConfirmed(target.field, res.previous || '', { mode: target.mode, strategy: 'replace' });
+          applyDocumentBodyConfirmed(target.field, res.previous || '', { mode: target.mode, strategy: 'replace', allowEmpty: true });
           showStrip('已復原公文本文原內容。', 'done', [makeStripBtn('關閉', '', () => { $('cStrip').hidden = true; })]);
         }));
       }
       btns.push(makeStripBtn('關閉', '', () => { $('cStrip').hidden = true; }));
       showStrip(`已帶入「${target.label}」（未存檔／未送出），請逐段核對原站畫面。`, 'done', btns);
     };
-    if (existing.trim() && target.mode !== 'jdoc') {
+    if (existing.trim() && target.mode === 'jdoc') {
+      showStrip(`⚠️ 偵測到「${target.label}」目前已有內容；貼入將插在游標處且無法一鍵復原，請先確認游標位置或改用上方分段複製手動貼上。`, '', [
+        makeStripBtn('仍要嘗試貼入', 'primary', () => doApply('replace')),
+        makeStripBtn('取消', '', () => { $('cStrip').hidden = true; })
+      ]);
+    } else if (existing.trim()) {
       showStrip(`「${target.label}」已有本文內容，請選擇帶入方式：`, '', [
         makeStripBtn('附加在後面', 'primary', () => doApply('append')),
         makeStripBtn('覆蓋原文', '', () => doApply('replace')),

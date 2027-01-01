@@ -471,9 +471,38 @@ test('自動歸檔移出驗證：清單讀不到不得誤判為已移出，空�
   assert.equal(stillThere.verifiedRemoved, false);
   assert.equal(stillThere.removalStatus, 'still-present');
 
-  const emptyValid = await waitForRowRemoval(() => [], '1150000001', { waitMs: 30, pollMs: 10 });
+  const emptyValid = await waitForRowRemoval(() => [], '1150000001', { waitMs: 60, pollMs: 10 });
   assert.equal(emptyValid.verifiedRemoved, true);
   assert.equal(emptyValid.removalStatus, 'removed');
+
+  // 僅讀到 1 次空清單後隨即重現或逾時：不得誤判為已移出
+  let flickerCalls = 0;
+  const flickerEmpty = await waitForRowRemoval(() => {
+    flickerCalls++;
+    return flickerCalls === 1 ? [] : [{ id: '1150000001' }];
+  }, '1150000001', { waitMs: 40, pollMs: 10 });
+  assert.equal(flickerEmpty.verifiedRemoved, false);
+  assert.equal(flickerEmpty.removalStatus, 'still-present');
+
+  let singleEmptyHit = 0;
+  const unconfirmedSingleEmpty = await waitForRowRemoval(() => {
+    singleEmptyHit++;
+    return singleEmptyHit === 1 ? [] : null;
+  }, '1150000001', { waitMs: 40, pollMs: 10 });
+  assert.equal(unconfirmedSingleEmpty.verifiedRemoved, false);
+  assert.equal(unconfirmedSingleEmpty.removalStatus, 'grid-unavailable');
+
+  // 連續 2 次讀到空清單才算確認移出；若時限內僅讀到 1 次空清單回報 grid-empty-unconfirmed
+  const singleEmptyOnly = await waitForRowRemoval(() => [], '1150000001', { waitMs: 0, pollMs: 10 });
+  assert.equal(singleEmptyOnly.verifiedRemoved, false);
+  assert.equal(singleEmptyOnly.removalStatus, 'grid-empty-unconfirmed');
+  let emptyCount = 0;
+  const doubleEmpty = await waitForRowRemoval(() => {
+    emptyCount++;
+    return [];
+  }, '1150000001', { waitMs: 60, pollMs: 10 });
+  assert.equal(doubleEmpty.verifiedRemoved, true);
+  assert(emptyCount >= 2);
 
   let calls = 0;
   const eventuallyRemoved = await waitForRowRemoval(() => {
@@ -682,6 +711,10 @@ test('本機 AI Provider：拒絕外部雲端端點、強制去識別化與本�
     const rejected = applyDocumentBodyConfirmed(fakeOpinionField, '主旨：測試本文');
     assert.equal(rejected.ok, false);
     assert.match(rejected.reason, /簽核意見欄/);
+    const fakeBodyField = { closest: () => null };
+    const rejectedEmpty = applyDocumentBodyConfirmed(fakeBodyField, '   ', { strategy: 'replace' });
+    assert.equal(rejectedEmpty.ok, false);
+    assert.match(rejectedEmpty.reason, /空白內容/);
   } finally {
     await new Promise(r => server.close(r));
   }

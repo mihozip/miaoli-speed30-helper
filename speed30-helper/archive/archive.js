@@ -248,9 +248,11 @@ async function runAutoArchiveBatch(eligible, initialSkipped) {
           aborted++;
           const statusNote = res.removalStatus === 'grid-unavailable'
             ? '目前讀不到待辦清單，無法確認是否已移出'
-            : res.removalStatus === 'still-present'
-              ? '該筆仍顯示於待辦清單中，無法確認是否歸檔成功'
-              : '尚未確認是否已自清單移出';
+            : res.removalStatus === 'grid-empty-unconfirmed'
+              ? '僅短暫讀到空清單，尚未連續確認已移出'
+              : res.removalStatus === 'still-present'
+                ? '該筆仍顯示於待辦清單中，無法確認是否歸檔成功'
+                : '尚未確認是否已自清單移出';
           details.push(`[暫停人工接管] ${row.number || row.id} ${row.subject || ''}：已點擊送出，但${statusNote}；已暫停後續筆數，請先人工核對原站狀態。`);
           break;
         }

@@ -647,6 +647,8 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
       await inlineBar.locator('[data-cmd="compose-doc"]').click();
       const composeModal = page.locator('#speed30-compose-modal');
       await composeModal.locator('#cBrief').waitFor({ state: 'visible', timeout: 3000 });
+      // 驗證尚未產出草稿前結果區確實隱藏（不得被 display:flex 蓋過 hidden）
+      assert.equal(await composeModal.locator('#cResult').isVisible(), false);
       await composeModal.locator('#cBrief').fill('擬辦理教師研習，聯絡人：王小明，手機 0912345678');
       const previewVal = await composeModal.locator('#cPreview').inputValue();
       assert(!previewVal.includes('0912345678'));
@@ -679,6 +681,12 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
       assert.equal(await page.locator('#flow-opinion-input').evaluate(el => el.textContent.trim()), '');
       await composeModal.locator('#cStrip button', { hasText: '復原' }).click();
       assert.equal(await page.locator('.ContentEditor').textContent(), '');
+      // 驗證草稿被清空後按「帶入公文本文」會安全拒絕，不會清空原本文
+      await page.evaluate(() => { document.querySelector('.ContentEditor').textContent = '既有本文不可清空'; });
+      await composeModal.locator('#cOutput').fill('   ');
+      await composeModal.locator('#cFillBody').click();
+      assert.match(await composeModal.locator('#cStrip').textContent(), /尚無公文本文草稿/);
+      assert.equal(await page.locator('.ContentEditor').textContent(), '既有本文不可清空');
       await page.evaluate(() => {
         const ce = document.querySelector('.ContentEditor');
         ce.removeAttribute('contenteditable');
@@ -686,6 +694,29 @@ test('未封裝擴充功能實際載入及 v1.1.0 極簡工具列／同頁整合
       });
       await page.keyboard.press('Escape');
       await composeModal.waitFor({ state: 'detached', timeout: 3000 });
+      // (d) 驗證 DocNet 本文已有內容時明確提醒「無法一鍵復原」
+      const jdocBodyHtml = '<div type="div_paragraph">主旨：既有 DocNet 本文內容</div><textarea id="input_elem"></textarea>';
+      await page.route(site + 'jdocs2/jdoc.htm', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: jdocBodyHtml }));
+      await page.evaluate(url => {
+        const f = document.createElement('iframe');
+        f.id = 'mockJdoc';
+        f.src = url;
+        document.body.append(f);
+      }, site + 'jdocs2/jdoc.htm');
+      await page.frameLocator('#mockJdoc').locator('#input_elem').waitFor({ timeout: 3000 });
+      await inlineBar.locator('[data-cmd="compose-doc"]').click();
+      await composeModal.locator('#cBrief').waitFor({ state: 'visible', timeout: 3000 });
+      await composeModal.locator('#cBrief').fill('測試 DocNet 既有內容提醒');
+      await composeModal.locator('#cRun').click();
+      await composeModal.locator('#cFillBody').waitFor({ state: 'visible', timeout: 4000 });
+      await composeModal.locator('#cFillBody').click();
+      const jdocWarnText = await composeModal.locator('#cStrip').textContent();
+      assert.match(jdocWarnText, /已有內容/);
+      assert.match(jdocWarnText, /無法一鍵復原/);
+      await composeModal.locator('#cStrip button', { hasText: '取消' }).click();
+      await page.keyboard.press('Escape');
+      await composeModal.waitFor({ state: 'detached', timeout: 3000 });
+      await page.evaluate(() => document.getElementById('mockJdoc')?.remove());
     } finally {
       await new Promise(r => mockOllama.close(r));
       await worker.evaluate(async () => {

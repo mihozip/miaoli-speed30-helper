@@ -292,10 +292,14 @@ export function getDocumentBodyText(field, { mode } = {}) {
   return getOpinion(field, { mode });
 }
 
-export function applyDocumentBodyConfirmed(field, value, { mode, strategy = 'replace' } = {}) {
+export function applyDocumentBodyConfirmed(field, value, { mode, strategy = 'replace', allowEmpty = false } = {}) {
   if (!field) return { ok: false, reason: '目前畫面未偵測到可編輯之「公文本文」編輯區（已排除簽核意見欄），請改用分段複製貼入。' };
   if (field.closest?.('#flow-opinion-input,#unit-opinion-input,#txtMemo,.comment-content,.comment-text-input,.aside')) {
     return { ok: false, reason: '目標欄位屬於簽核意見欄，已拒絕將公文本文寫入簽核意見欄。' };
+  }
+  const incoming = String(value ?? '').replace(/\r\n?/g, '\n');
+  if (!allowEmpty && !incoming.trim()) {
+    return { ok: false, reason: '目前尚無公文本文草稿，已拒絕以空白內容覆蓋原本文。' };
   }
   const doc = field.ownerDocument;
   const docsToCheck = [doc];
@@ -314,7 +318,6 @@ export function applyDocumentBodyConfirmed(field, value, { mode, strategy = 'rep
 
   const detectedMode = mode || (field.id === 'input_elem' ? 'jdoc' : field.isContentEditable ? 'contenteditable' : 'textarea');
   const previous = getDocumentBodyText(field, { mode: detectedMode });
-  const incoming = String(value ?? '').replace(/\r\n?/g, '\n');
   const nextValue = strategy === 'append' && previous.trim()
     ? `${previous.replace(/\s+$/, '')}\n${incoming}`
     : incoming;

@@ -215,14 +215,19 @@ function isArchiveMaskActive(root = document) {
 }
 
 // 送出後輪詢確認目標公文是否已確實自有效清單移出；readGrid 回傳 null 代表讀不到清單，不得誤判為已移出。
+// 若讀到空陣列 []，須連續 minEmptyHits 次（預設 2 次）無遮罩且仍為空，避免表格先清空重繪時誤判。
 export async function waitForRowRemoval(readGridFn, targetId, {
   isMaskActive = () => false,
   shouldAbort = () => false,
   waitMs = 5000,
-  pollMs = 200
+  pollMs = 200,
+  minEmptyHits = 2
 } = {}) {
+  const requiredEmpty = Math.max(1, Number(minEmptyHits) || 2);
   const deadline = Date.now() + waitMs;
   let lastValid = false;
+  let emptyHits = 0;
+  let lastEmpty = false;
   while (Date.now() <= deadline) {
     if (shouldAbort()) {
       return { verifiedRemoved: false, removalStatus: 'aborted' };
@@ -231,19 +236,33 @@ export async function waitForRowRemoval(readGridFn, targetId, {
       const docs = readGridFn();
       if (Array.isArray(docs)) {
         lastValid = true;
-        if (!docs.some(d => d.id === targetId)) {
-          return { verifiedRemoved: true, removalStatus: 'removed' };
+        if (docs.length === 0) {
+          lastEmpty = true;
+          emptyHits++;
+          if (emptyHits >= requiredEmpty) {
+            return { verifiedRemoved: true, removalStatus: 'removed' };
+          }
+        } else {
+          lastEmpty = false;
+          emptyHits = 0;
+          if (!docs.some(d => d.id === targetId)) {
+            return { verifiedRemoved: true, removalStatus: 'removed' };
+          }
         }
       } else {
         lastValid = false;
+        lastEmpty = false;
+        emptyHits = 0;
       }
+    } else {
+      emptyHits = 0;
     }
     if (Date.now() >= deadline) break;
     await new Promise(resolve => setTimeout(resolve, pollMs));
   }
   return {
     verifiedRemoved: false,
-    removalStatus: lastValid ? 'still-present' : 'grid-unavailable'
+    removalStatus: lastValid ? (lastEmpty ? 'grid-empty-unconfirmed' : 'still-present') : 'grid-unavailable'
   };
 }
 
